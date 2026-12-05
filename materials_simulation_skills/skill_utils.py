@@ -84,6 +84,53 @@ def _parse_frontmatter(path: Path) -> dict[str, Any]:
     return parsed
 
 
+def frontmatter_allowed_tools(skill_dir: Path) -> list[str]:
+    """Extract ``allowed-tools`` from SKILL.md frontmatter (inline or YAML block list)."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
+    lines = fm.splitlines()
+    for idx, line in enumerate(lines):
+        if not line.startswith("allowed-tools:"):
+            continue
+        rest = line.split(":", 1)[1].strip()
+        if rest:
+            if rest.startswith("[") and rest.endswith("]"):
+                rest = rest[1:-1]
+            # Support comma-separated ("Read, Bash") and space-separated ("Read Bash")
+            raw_tokens = rest.split(",") if "," in rest else rest.split()
+            return [t.strip().strip('"').strip("'") for t in raw_tokens if t.strip().strip('"').strip("'")]
+        out: list[str] = []
+        for next_line in lines[idx + 1 :]:
+            item = re.match(r"^\s+-\s*(.+?)\s*$", next_line)
+            if item:
+                val = item.group(1).strip().strip('"').strip("'")
+                if val:
+                    out.append(val)
+            elif next_line.strip():
+                break
+        return out
+    return []
+
+
+def frontmatter_security_tier(skill_dir: Path) -> str:
+    """Extract ``metadata.security_tier`` from SKILL.md frontmatter."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
+    for line in fm.splitlines():
+        m = re.match(r"^\s+security_tier:\s*(.+?)\s*$", line)
+        if m:
+            return m.group(1).strip().strip('"').strip("'").lower()
+    return ""
+
+
+def expected_security_tier(allowed_tools: list[str]) -> str:
+    """Derive the protocol security tier from a skill's allowed-tools list."""
+    tools = set(allowed_tools)
+    if "Bash" in tools:
+        return "high"
+    if "Write" in tools:
+        return "medium"
+    return "low"
+
+
 def frontmatter_standards(skill_dir: Path) -> list[str]:
     """Extract the ``metadata.standards`` list from a SKILL.md (no YAML dependency).
 
@@ -254,7 +301,24 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
                 errors.append(f"{rel}/evals/evals.json: invalid JSON: {exc}")
 
         script_dir = skill_dir / "scripts"
-        for script in sorted(script_dir.glob("*.py")):
+        scripts = sorted(script_dir.glob("*.py")) if script_dir.is_dir() else []
+        allowed_tools = frontmatter_allowed_tools(skill_dir)
+        declared_tier = frontmatter_security_tier(skill_dir)
+        if not allowed_tools:
+            errors.append(f"{rel}/SKILL.md: missing or empty allowed-tools")
+        if scripts and "Bash" not in allowed_tools:
+            errors.append(
+                f"{rel}/SKILL.md: skill ships {len(scripts)} script(s) under scripts/ "
+                f"but allowed-tools ({allowed_tools}) does not include 'Bash'"
+            )
+        if declared_tier:
+            want_tier = expected_security_tier(allowed_tools)
+            if declared_tier != want_tier:
+                errors.append(
+                    f"{rel}/SKILL.md: security_tier={declared_tier!r} does not match "
+                    f"allowed-tools={allowed_tools} (expected {want_tier!r})"
+                )
+        for script in scripts:
             text = script.read_text(encoding="utf-8")
             script_rel = script.relative_to(root).as_posix()
             if "argparse" not in text:
@@ -271,13 +335,34 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
     return {"ok": not errors, "errors": errors, "warnings": warnings, "summary": metrics}
 
 
-def run_skill_script(root: Path, skill_name: str, script_name: str, script_args: list[str]) -> int:
+_INSTALL_IGNORE = shutil.ignore_patterns(
+    "__pycache__", "*.pyc", "*.pyo", ".DS_Store", "Thumbs.db", "scratch",
+)
+
+
+def run_skill_script(
+    root: Path,
+    skill_name: str,
+    script_name: str,
+    script_args: list[str],
+    cwd: Path | None = None,
+) -> int:
     record = find_skill(root, skill_name)
     safe_script = script_name if script_name.endswith(".py") else f"{script_name}.py"
-    script_path = record.path / "scripts" / safe_script
-    if not script_path.exists():
+    if (
+        not script_name
+        or "/" in safe_script
+        or "\\" in safe_script
+        or Path(safe_script).name != safe_script
+    ):
+        raise ValueError(f"Invalid script name: {script_name!r}")
+    scripts_dir = (record.path / "scripts").resolve()
+    script_path = (scripts_dir / safe_script).resolve()
+    if not script_path.is_relative_to(scripts_dir):
+        raise ValueError(f"Script path escapes skill scripts directory: {script_name!r}")
+    if not script_path.is_file():
         raise FileNotFoundError(f"Script not found for {skill_name}: {safe_script}")
-    return subprocess.call([sys.executable, str(script_path), *script_args], cwd=root)
+    return subprocess.call([sys.executable, str(script_path), *script_args], cwd=cwd or Path.cwd())
 
 
 def default_install_dir(agent: str, scope: str, root: Path) -> Path:
@@ -320,10 +405,15 @@ def install_skills(
     dest: Path | None,
     force: bool,
     bundle_skills: list[str] | None = None,
+    project_root: Path | None = None,
 ) -> list[Path]:
-    if not install_all and not skill_name and not bundle_skills:
+    selected_modes = sum([bool(install_all), bool(skill_name), bool(bundle_skills)])
+    if selected_modes == 0:
         raise ValueError("Pass --skill NAME, --bundle NAME, or --all")
-    target_root = (dest or default_install_dir(agent, scope, root)).expanduser().resolve()
+    if selected_modes > 1:
+        raise ValueError("Pass only one of --skill, --bundle, or --all")
+    target_base = project_root if project_root is not None else root
+    target_root = (dest or default_install_dir(agent, scope, target_base)).expanduser().resolve()
     if install_all:
         records = load_skill_records(root)
     elif bundle_skills:
@@ -340,6 +430,6 @@ def install_skills(
             if not force:
                 raise FileExistsError(f"Destination already exists: {target}")
             shutil.rmtree(target)
-        shutil.copytree(record.path, target)
+        shutil.copytree(record.path, target, ignore=_INSTALL_IGNORE)
         installed.append(target)
     return installed

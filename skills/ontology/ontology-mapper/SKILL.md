@@ -12,13 +12,13 @@ description: >
   readable sample descriptions, or bridging between lab vocabulary and
   ontology vocabulary, even if the user only says "what CMSO terms describe
   my material" or "annotate this sample for me."
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Bash, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
   version: "1.2.3"
-  security_tier: low
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -234,15 +234,15 @@ config would emit unresolvable terms.
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, reference files, and ontology data
+- **Bash**: Used to execute the three reviewed Python CLI scripts (`concept_mapper.py`, `crystal_mapper.py`, `sample_annotator.py`) with explicit argument lists
 - **Grep**: Used to search reference files for mapping patterns or ontology terms
 - **Glob**: Used to locate reference files and ontology data
-- Notably, this skill has **no Bash or Write access**, giving it the lowest attack surface of all skills
+- No `Write` tool is declared; scripts are read-only and emit JSON to stdout
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- No subprocess calls of any kind; all logic runs within Python scripts invoked by the agent
-- No file writes; the skill is purely read-only and analytical
-- Minimal tool surface (Read, Grep, Glob only) means the agent cannot execute arbitrary commands or modify the filesystem
+- Scripts make no subprocess calls of any kind and perform no file writes or network requests
+- `Bash` usage is scoped to invoking the bundled read-only Python CLI scripts with validated flags
 
 ## Limitations
 

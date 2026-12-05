@@ -25,6 +25,7 @@ import shlex
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # Characters allowed in file paths used in command interpolation
@@ -41,7 +42,7 @@ def load_manifest(config_dir: str) -> Dict[str, Any]:
     manifest_path = os.path.join(config_dir, "manifest.json")
     if not os.path.exists(manifest_path):
         raise ValueError(f"Manifest not found: {manifest_path}")
-    with open(manifest_path, "r") as f:
+    with open(manifest_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -49,31 +50,39 @@ def load_campaign(config_dir: str) -> Dict[str, Any]:
     """Load campaign state from config directory."""
     campaign_path = os.path.join(config_dir, "campaign.json")
     if not os.path.exists(campaign_path):
-        raise ValueError(f"Campaign not initialized. Run with --action init first.")
-    with open(campaign_path, "r") as f:
+        raise ValueError("Campaign not initialized. Run with --action init first.")
+    with open(campaign_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def save_campaign(config_dir: str, campaign: Dict[str, Any]) -> None:
     """Save campaign state to config directory."""
     campaign_path = os.path.join(config_dir, "campaign.json")
-    with open(campaign_path, "w") as f:
+    with open(campaign_path, "w", encoding="utf-8") as f:
         json.dump(campaign, f, indent=2)
 
 
 def _validate_command_template(template: str) -> None:
     """Validate that a command template is safe for shell interpolation.
 
-    Rejects templates that contain dangerous shell operators outside the
-    {config} placeholder.
+    Rejects empty templates, control characters (including newlines), and
+    dangerous shell chaining/redirection operators outside the {config}
+    placeholder.
 
     Raises:
         ValueError: If the template contains suspicious patterns
     """
+    if not template or not template.strip():
+        raise ValueError("Command template must be non-empty")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in template):
+        raise ValueError(
+            f"Command template contains control characters or newlines: {template!r}. "
+            "Use a single-line command or wrapper script."
+        )
     # Remove the {config} placeholder for analysis
     remainder = template.replace("{config}", "PLACEHOLDER")
-    # Reject shell chaining/redirection operators in the template itself
-    dangerous = re.compile(r"[;|&`$]|>\s*>|<<")
+    # Reject shell chaining, substitution, and redirection operators
+    dangerous = re.compile(r"[;|&`$<>]")
     if dangerous.search(remainder):
         raise ValueError(
             f"Command template contains potentially dangerous shell operators: {template!r}. "
@@ -102,8 +111,21 @@ def init_campaign(
 
     campaign_id = generate_campaign_id()
 
+    base_dir = Path(config_dir).resolve()
     jobs = []
     for i, config_file in enumerate(manifest["configs"]):
+        if not isinstance(config_file, str) or not config_file.strip():
+            raise ValueError(f"Invalid config file entry in manifest: {config_file!r}")
+        normalized_rel = config_file.replace("\\", "/")
+        if normalized_rel.startswith("/") or ".." in Path(normalized_rel).parts:
+            raise ValueError(
+                f"Config path escapes campaign directory: {config_file!r}"
+            )
+        resolved_cfg = (base_dir / config_file).resolve()
+        if not resolved_cfg.is_relative_to(base_dir):
+            raise ValueError(
+                f"Config path escapes campaign directory: {config_file!r}"
+            )
         config_path = os.path.join(config_dir, config_file)
 
         # Validate config path before interpolating into shell command

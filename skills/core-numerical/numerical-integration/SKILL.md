@@ -11,13 +11,13 @@ description: >
   problems, or deciding between explicit and implicit time marching, even if
   the user only says "my solver keeps rejecting steps" or "which ODE method
   should I use."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
   version: "1.2.3"
-  security_tier: medium
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -212,14 +212,14 @@ python3 scripts/splitting_error_estimator.py --dt 1e-4 --scheme strang --commuta
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, and user configuration files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save integrator recommendations or splitting plans; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate relevant files and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing user-provided inputs
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) limits the agent to read/write operations only
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated flags
 - Term names are sanitized before use, preventing shell metacharacter injection
 
 ## Limitations

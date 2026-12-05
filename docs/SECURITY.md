@@ -26,8 +26,8 @@ Every skill is classified by its tool-access surface:
 
 | Tier | Criteria | Skills |
 |------|----------|--------|
-| **HIGH** | Has `Bash` (can execute scripts) | 16 — numerical-stability, time-stepping, convergence-study, differentiation-schemes, nonlinear-solvers, ontology-explorer, ontology-validator, simulation-validator, slurm-job-script-generator, benchmark-and-mms-planner, workflow-engine-mapper, fair-simulation-packager, md-analysis-planner, hpc-runtime-doctor, simulation-failure-triage, skill-evaluator |
-| **MEDIUM** | Has `Write` but no `Bash` | 7 — linear-solvers, mesh-generation, numerical-integration, parameter-optimization, performance-profiling, post-processing, simulation-orchestrator |
-| **LOW** | Read/Grep/Glob only | 1 — ontology-mapper |
+| **HIGH** | Has `Bash` (can execute scripts) | 24 — all bundled skills ship tested Python CLI scripts and declare `Bash` in `allowed-tools` (enforced by `mss validate`) |
+| **MEDIUM** | Has `Write` but no `Bash` | 0 — reserved for future non-script skills that write files without executing commands |
+| **LOW** | Read/Grep/Glob only | 0 — reserved for future pure-guidance read-only skills without executable scripts |
 
 Per-skill tiers are also in the machine-readable [`skills_index.json`](../skills_index.json).

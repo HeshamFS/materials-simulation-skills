@@ -12,13 +12,13 @@ description: >
   from phase-field output, or preparing publication-quality analysis, even
   if the user only says "what do my results look like" or "did my simulation
   reach steady state."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
   version: "1.1.4"
-  security_tier: medium
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -440,14 +440,14 @@ concrete evidence below (tied to this skill's scripts and output keys):
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, and simulation output files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save analysis results, comparison reports, or generated summaries; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate simulation output files and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing untrusted simulation output files
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation — region parsing uses regex matching, never code evaluation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) limits the agent to read/write operations only
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated flags
 - Field names and region expressions are sanitized before use to prevent injection
 
 ## References

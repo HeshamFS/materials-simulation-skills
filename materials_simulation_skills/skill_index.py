@@ -15,7 +15,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .skill_utils import _parse_frontmatter, find_repo_root, frontmatter_standards, iter_skill_dirs
+from .skill_utils import (
+    _parse_frontmatter,
+    find_repo_root,
+    frontmatter_allowed_tools,
+    frontmatter_standards,
+    iter_skill_dirs,
+)
 
 INDEX_SCHEMA_ID = "materials-simulation-skills.index.v1"
 REPOSITORY = "HeshamFS/materials-simulation-skills"
@@ -86,7 +92,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
             deterministic_checks += len(checks)
 
     coverage = round(cases_with_checks / eval_cases, 4) if eval_cases else 0.0
-    tools = meta.get("allowed_tools", "")
+    tools = frontmatter_allowed_tools(skill_dir)
     return {
         "name": fm.get("name", skill_dir.name),
         "category": category,
@@ -94,7 +100,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
         "description": fm.get("description", ""),
         "version": meta.get("version", ""),
         "security_tier": meta.get("security_tier", ""),
-        "allowed_tools": [t.strip() for t in tools.split(",") if t.strip()],
+        "allowed_tools": tools,
         "scripts": len(scripts),
         "eval_cases": eval_cases,
         "deterministic_checks": deterministic_checks,

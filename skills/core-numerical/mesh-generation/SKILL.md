@@ -10,7 +10,7 @@ description: >
   place across a phase-field interface or boundary layer, or preparing a mesh
   convergence study, even if the user only asks "what resolution do I need"
   or "why is my solver failing."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
@@ -22,7 +22,7 @@ metadata:
     - "Shewchuk (2002), What Is a Good Linear Finite Element? (triangle radius-ratio and minimum-angle quality, Delaunay)"
     - "Jasak (1996) / OpenFOAM finite-volume non-orthogonality correction"
     - "Roache (1998), Verification and Validation in Computational Science (grid/mesh convergence study)"
-  security_tier: medium
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -218,14 +218,14 @@ apply when a genuine skewness value is obtained from real cell-corner geometry
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, and user configuration files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save grid sizing results or mesh quality reports; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate relevant files and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing user-provided inputs
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) means the agent should use `Read` and `Write` to prepare inputs and capture outputs rather than constructing shell commands from user text
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated numeric flags
 - All output is deterministic JSON with no shell-interpretable content
 
 ## Limitations
