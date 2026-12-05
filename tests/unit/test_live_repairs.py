@@ -1,12 +1,17 @@
 """Regression oracles from live-solver integration failures.
 Author: Hesham Salama <hesham.salama@rub.de>.
 """
-import importlib.util,json,subprocess,sys
+import importlib.util
+import json
+import subprocess
+import sys
 from pathlib import Path
 import pytest
 ROOT=Path(__file__).resolve().parents[2]
 P=ROOT/'skills/simulation-workflow/simulation-orchestrator/scripts/result_aggregator.py'
-spec=importlib.util.spec_from_file_location('agg_live',P);agg=importlib.util.module_from_spec(spec);spec.loader.exec_module(agg)
+spec = importlib.util.spec_from_file_location('agg_live', P)
+agg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(agg)
 @pytest.mark.parametrize('scale',[1e-300,1e-18,1.,1e150,1e300])
 def test_statistics_scale_invariance(scale):
     r=agg.compute_statistics([scale,2*scale,3*scale])

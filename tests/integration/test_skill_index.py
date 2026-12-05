@@ -41,16 +41,23 @@ class TestIndexStructure(unittest.TestCase):
                          sum(r["deterministic_checks"] for r in self.index["skills"]))
 
     def test_every_skill_record_is_complete(self):
-        required = {"name", "category", "path", "description", "version",
-                    "security_tier", "allowed_tools", "scripts", "eval_cases",
-                    "deterministic_checks", "eval_coverage", "standards"}
+        import json
+        schema = json.loads((ROOT / "skills_index.schema.json").read_text(encoding="utf-8"))
+        schema_props = set(schema["properties"]["skills"]["items"]["properties"].keys())
+        required = set(schema["properties"]["skills"]["items"]["required"])
         for r in self.index["skills"]:
             self.assertTrue(required.issubset(r), msg=f"{r.get('name')} missing fields")
+            self.assertTrue(
+                set(r.keys()).issubset(schema_props),
+                msg=f"{r.get('name')} has undocumented index fields: {set(r.keys()) - schema_props}",
+            )
             self.assertTrue(r["standards"], msg=f"{r['name']} has no cited standards")
+            self.assertTrue(r["allowed_tools"], msg=f"{r['name']} has empty allowed_tools")
             self.assertTrue((ROOT / r["path"] / "SKILL.md").exists())
-            self.assertIn(r["security_tier"], ("low", "medium", "high", ""))
+            self.assertIn(r["security_tier"], ("low", "medium", "high"))
             self.assertGreaterEqual(r["eval_coverage"], 0.0)
             self.assertLessEqual(r["eval_coverage"], 1.0)
+            self.assertIsInstance(r.get("depends_on"), list)
 
     def test_full_deterministic_coverage(self):
         # The repo's headline claim: every eval case is deterministically checked.

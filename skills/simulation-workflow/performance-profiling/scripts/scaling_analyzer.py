@@ -215,34 +215,34 @@ def main():
             print(json.dumps(output, indent=2))
         else:
             print(f"{args.type.capitalize()} Scaling Analysis")
-            print(f"=" * 60)
+            print("=" * 60)
             print(f"Baseline: {analysis['baseline']['processors']} processors, "
                   f"{analysis['baseline']['time']:.2f}s\n")
-            
+
             print(f"{'Procs':<8} {'Time (s)':<12} {'Speedup':<12} {'Efficiency':<12}")
             print("-" * 60)
             for result in analysis['results']:
                 print(f"{result['processors']:<8} {result['time']:<12.2f} "
                       f"{result['speedup']:<12.2f} {result['efficiency']:<12.3f}")
-            
+
             print(f"\nAverage efficiency: {analysis['average_efficiency']:.3f}")
             if analysis['efficiency_threshold_processors']:
                 print(f"Efficiency drops below 0.70 at {analysis['efficiency_threshold_processors']} processors")
             else:
                 print("Efficiency remains above 0.70 for all configurations")
-    
+
     except (FileNotFoundError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:
             print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except Exception as e:
         if args.json:
             print(json.dumps({'error': f'Unexpected error: {e}'}))
         else:
             print(f"Unexpected error: {e}", file=sys.stderr)
-        sys.exit(3)
+        sys.exit(1)
 
 
 if __name__ == '__main__':

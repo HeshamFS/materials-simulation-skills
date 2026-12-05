@@ -369,7 +369,7 @@ def main():
         if not os.path.exists(args.reference):
             print(f"Error: Reference file not found: {args.reference}",
                   file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         sim_data = load_data(args.simulation)
         ref_data = load_data(args.reference)
@@ -465,6 +465,9 @@ def main():
                 else:
                     print(f"  {metric}: Error - {data.get('error', 'unknown')}")
 
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

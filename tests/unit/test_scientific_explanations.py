@@ -34,8 +34,10 @@ def test_no_expected_order_does_not_claim_agreement():
     assert explain('h_refinement',m.compute_h_refinement([.2,.1,.05],[.04,.01,.0025]))['decision'] is None
 
 def test_malformed_or_unsupported_output_fails():
-    with pytest.raises(ValueError):explain('unknown',{})
-    with pytest.raises(KeyError):explain('h_refinement',{})
+    with pytest.raises(ValueError):
+        explain('unknown', {})
+    with pytest.raises(KeyError):
+        explain('h_refinement', {})
 
 def test_extreme_expected_order_keeps_strict_json():
     m=load_module('h_explanation_extreme','skills/core-numerical/convergence-study/scripts/h_refinement.py')

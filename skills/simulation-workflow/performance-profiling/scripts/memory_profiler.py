@@ -267,26 +267,26 @@ def main():
             }
             print(json.dumps(output, indent=2))
         else:
-            print(f"Memory Profile")
-            print(f"=" * 60)
+            print("Memory Profile")
+            print("=" * 60)
             print(f"Mesh points: {profile['mesh_points']:,}")
             print(f"Field memory: {profile['field_memory_gb']:.3f} GB")
             print(f"Solver workspace: {profile['solver_workspace_gb']:.3f} GB")
             print(f"Matrix storage: {profile['matrix_storage_gb']:.3f} GB")
             print(f"Total memory: {profile['total_memory_gb']:.3f} GB")
             print(f"Per-process memory: {profile['per_process_gb']:.3f} GB")
-            
+
             if profile['warnings']:
-                print(f"\nWarnings:")
+                print("\nWarnings:")
                 for warning in profile['warnings']:
                     print(f"  - {warning}")
-    
+
     except (FileNotFoundError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:
             print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except Exception as e:
         if args.json:
             print(json.dumps({'error': f'Unexpected error: {e}'}))

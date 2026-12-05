@@ -140,11 +140,12 @@ def to_markdown(b: dict) -> str:
     out = [f"# Skill Benchmark: {m['skill_name']}", "",
            f"**Agent**: {m.get('agent','')}  ", f"**Evals**: {', '.join(map(str, m['evals_run']))}", "",
            f"| Metric | {la} | {lb} | Delta |", "|---|---|---|---|"]
-    for label,key in (("Pass rate","pass_rate"),("Time (s)","time_seconds"),("Tokens","tokens")):
-        def display(cfg):
-            st = rs.get(cfg,{}).get(key,{})
-            if st.get("mean") is None: return "unknown"
-            return f"{st['mean']:.4g} ± {st['stddev']:.4g} (n={st.get('count','?')}, missing={st.get('missing',0)})"
+    for label, key in (("Pass rate", "pass_rate"), ("Time (s)", "time_seconds"), ("Tokens", "tokens")):
+        def display(cfg, metric_key=key):
+            st = rs.get(cfg, {}).get(metric_key, {})
+            if st.get("mean") is None:
+                return "unknown"
+            return f"{st['mean']:.4g} ± {st['stddev']:.4g} (n={st.get('count', '?')}, missing={st.get('missing', 0)})"
         out.append(f"| {label} | {display(a)} | {display(bb)} | {d.get(key) if d.get(key) is not None else 'unknown'} |")
     if b.get("notes"):
         out += ["", "## Notes", ""] + [f"- {n}" for n in b["notes"]]

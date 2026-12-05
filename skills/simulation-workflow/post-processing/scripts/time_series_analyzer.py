@@ -556,13 +556,13 @@ def main():
 
             osc = result["oscillations"]
             if osc["oscillating"]:
-                print(f"\nOscillations detected:")
+                print("\nOscillations detected:")
                 print(f"  Amplitude: {osc['amplitude']:.6g}")
                 print(f"  Frequency: ~{osc['frequency_estimate']:.4f} per step")
 
             conv = result["convergence"]
             if conv["rate"] is not None:
-                print(f"\nConvergence:")
+                print("\nConvergence:")
                 print(f"  Type: {conv['type']}")
                 print(f"  Rate: {conv['rate']:.4f}")
                 if conv["iterations_per_decade"]:
@@ -570,7 +570,7 @@ def main():
 
             if "steady_state" in result:
                 ss = result["steady_state"]
-                print(f"\nSteady State:")
+                print("\nSteady State:")
                 print(f"  Reached: {ss['reached']}")
                 if ss["reached"]:
                     print(f"  At index: {ss['index']}")
@@ -581,7 +581,7 @@ def main():
 
             if "convergence_threshold" in result:
                 ct = result["convergence_threshold"]
-                print(f"\nConvergence (absolute threshold):")
+                print("\nConvergence (absolute threshold):")
                 print(f"  Converged: {ct['reached']}")
                 print(f"  Final value: {ct['final_value']:.6g}")
                 print(f"  Threshold: {ct['threshold']:.2e}")

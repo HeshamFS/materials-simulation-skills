@@ -506,7 +506,7 @@ def main():
             print(f"Points: {result['points']}")
 
             stats = result["statistics"]
-            print(f"\nStatistics:")
+            print("\nStatistics:")
             print(f"  Min: {stats['min']:.6g}")
             print(f"  Max: {stats['max']:.6g}")
             print(f"  Mean: {stats['mean']:.6g}")
@@ -520,7 +520,7 @@ def main():
                     print(f"    {c['direction']} at x={c['position']:.4f}")
 
             # Print first/last few values
-            print(f"\nProfile data (first 5):")
+            print("\nProfile data (first 5):")
             for i in range(min(5, result["points"])):
                 x = result["coordinates"][i]
                 y = result["values"][i]

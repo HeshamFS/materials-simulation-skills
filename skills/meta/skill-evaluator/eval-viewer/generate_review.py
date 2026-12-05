@@ -62,8 +62,13 @@ def render(benchmark: dict) -> str:
         cfg_blocks = ""
         for r in sorted(by_eval[eval_id], key=lambda x: x.get("configuration", "")):
             res = r.get("result", {})
-            pr = res.get("pass_rate", 0)
-            cls = "good" if pr >= 0.999 else ("mid" if pr >= 0.5 else "bad")
+            pr = res.get("pass_rate")
+            if pr is None:
+                cls = "bad"
+                pr_text = "unknown"
+            else:
+                cls = "good" if pr >= 0.999 else ("mid" if pr >= 0.5 else "bad")
+                pr_text = f"{pr * 100:.0f}%"
             exps = ""
             for e in r.get("expectations", []):
                 ok = e.get("passed")
@@ -74,7 +79,7 @@ def render(benchmark: dict) -> str:
             cfg_blocks += (
                 f"<div class='cfg'><div class='cfg-head {cls}'>"
                 f"{_esc(r.get('configuration', '?'))} — {res.get('passed', 0)}/{res.get('total', 0)} "
-                f"({pr * 100:.0f}%)</div><ul class='exps'>{exps or '<li>(no graded assertions)</li>'}</ul></div>"
+                f"({pr_text})</div><ul class='exps'>{exps or '<li>(no graded assertions)</li>'}</ul></div>"
             )
         eval_blocks += (f"<details class='eval'><summary>eval {_esc(eval_id)}</summary>"
                         f"<div class='cfgs'>{cfg_blocks}</div></details>")

@@ -77,7 +77,8 @@ def run_query(skill_dir: Path, query: str, cli: str, model: str | None,
         rec["exit_code"] = proc.returncode
         rec["duration_ms"] = int((time.monotonic() - start) * 1000)
         rec["triggered"] = _detect_triggered(proc.stdout + proc.stderr, _skill_markers(skill_dir)) if proc.returncode == 0 else None
-        if proc.returncode != 0: rec["error"] = "Agent execution failed"
+        if proc.returncode != 0:
+            rec["error"] = "Agent execution failed"
     except subprocess.TimeoutExpired:
         rec["error"] = f"timeout {timeout}s"
         rec["triggered"] = None
@@ -118,24 +119,29 @@ def main(argv: list[str] | None = None) -> int:
         queries = [{"query": c["prompt"], "should_trigger": True} for c in ev.get("evals", [])]
 
     import tempfile
+    auto_tmp = args.workspace is None
     base = Path(args.workspace).resolve() if args.workspace else Path(tempfile.mkdtemp(prefix="trigger-"))
     results = []
-    for i, q in enumerate(queries):
-        triggers = []
-        runs = []
-        for r in range(args.runs_per_query):
-            rec = run_query(skill_dir, q["query"], cli, args.model,
-                            base / f"q{i}" / f"r{r}", args.timeout, args.dry_run)
-            runs.append(rec)
-            if not args.dry_run and rec.get("triggered") is not None:
-                triggers.append(bool(rec.get("triggered")))
-        rate = (sum(triggers) / len(triggers)) if triggers else None
-        should = q.get("should_trigger", True)
-        passed = None
-        if rate is not None:
-            passed = (rate >= args.threshold) if should else (rate < args.threshold)
-        results.append({"query": q["query"], "should_trigger": should,
-                        "trigger_rate": rate, "passed": passed, "runs": runs})
+    try:
+        for i, q in enumerate(queries):
+            triggers = []
+            runs = []
+            for r in range(args.runs_per_query):
+                rec = run_query(skill_dir, q["query"], cli, args.model,
+                                base / f"q{i}" / f"r{r}", args.timeout, args.dry_run)
+                runs.append(rec)
+                if not args.dry_run and rec.get("triggered") is not None:
+                    triggers.append(bool(rec.get("triggered")))
+            rate = (sum(triggers) / len(triggers)) if triggers else None
+            should = q.get("should_trigger", True)
+            passed = None
+            if rate is not None:
+                passed = (rate >= args.threshold) if should else (rate < args.threshold)
+            results.append({"query": q["query"], "should_trigger": should,
+                            "trigger_rate": rate, "passed": passed, "runs": runs})
+    finally:
+        if auto_tmp:
+            shutil.rmtree(base, ignore_errors=True)
 
     graded = [r for r in results if r["passed"] is not None]
     passed = sum(1 for r in graded if r["passed"])
