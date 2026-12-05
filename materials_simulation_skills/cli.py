@@ -57,7 +57,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 def _cmd_eval(args: argparse.Namespace) -> int:
     root = find_repo_root(Path.cwd())
-    result = run_eval_checks(root, skill_name=args.skill)
+    result = run_eval_checks(root, skill_name=args.skill, max_workers=args.workers)
     if args.json:
         _print_json(result)
         return 0 if result["ok"] else 1
@@ -166,6 +166,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     eval_parser = sub.add_parser("eval", help="Run deterministic script_checks from skill evals")
     eval_parser.add_argument("--skill", help="Evaluate one skill by name")
+    eval_parser.add_argument("--workers", type=int, default=None, help="Parallel skill workers (default: auto)")
     eval_parser.add_argument("--json", action="store_true", help="Emit JSON")
     eval_parser.set_defaults(func=_cmd_eval)
 

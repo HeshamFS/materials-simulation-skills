@@ -145,6 +145,58 @@ class TestMssCli(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
 
+    def test_install_resolves_depends_on_and_runs_standalone(self):
+        """Installing ontology-mapper must also install ontology-explorer so scripts work."""
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_mss(
+                [
+                    "install",
+                    "--agent",
+                    "codex",
+                    "--scope",
+                    "user",
+                    "--skill",
+                    "ontology-mapper",
+                    "--dest",
+                    tmp,
+                    "--json",
+                ]
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            installed_names = [Path(p).name for p in payload["installed"]]
+            self.assertIn("ontology-explorer", installed_names)
+            self.assertIn("ontology-mapper", installed_names)
+            # Verify the installed ontology-mapper script actually works standalone.
+            mapper_script = Path(tmp) / "ontology-mapper" / "scripts" / "concept_mapper.py"
+            proc = subprocess.run(
+                [sys.executable, str(mapper_script), "--ontology", "cmso", "--term", "unit cell", "--json"],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            out = json.loads(proc.stdout)
+            self.assertTrue(out["results"]["matches"])
+            # Installing a second dependent (ontology-validator) must not fail on already-installed dep.
+            result2 = self.run_mss(
+                [
+                    "install",
+                    "--agent",
+                    "codex",
+                    "--scope",
+                    "user",
+                    "--skill",
+                    "ontology-validator",
+                    "--dest",
+                    tmp,
+                    "--json",
+                ]
+            )
+            self.assertEqual(result2.returncode, 0, result2.stderr)
+            self.assertTrue((Path(tmp) / "ontology-validator" / "SKILL.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

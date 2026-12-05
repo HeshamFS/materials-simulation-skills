@@ -29,6 +29,8 @@ metadata:
     - "ASMO — Atomistic Simulation Methods Ontology (OCDO)"
     - "W3C OWL 2 / RDFS domain, range, and rdfs:subClassOf semantics"
     - "FAIR Guiding Principles (Wilkinson et al. 2016)"
+  depends_on:
+    - ontology-explorer
 ---
 
 # Ontology Validator

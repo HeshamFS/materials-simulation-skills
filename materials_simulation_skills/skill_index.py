@@ -19,6 +19,7 @@ from .skill_utils import (
     _parse_frontmatter,
     find_repo_root,
     frontmatter_allowed_tools,
+    frontmatter_depends_on,
     frontmatter_standards,
     iter_skill_dirs,
 )
@@ -109,6 +110,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
         "last_deterministic_eval": meta.get("last_deterministic_eval", ""),
         "agent_evaluation_status": meta.get("agent_evaluation_status", "unknown"),
         "standards": frontmatter_standards(skill_dir),
+        "depends_on": frontmatter_depends_on(skill_dir),
     }
 
 

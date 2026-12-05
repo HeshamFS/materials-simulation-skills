@@ -92,6 +92,16 @@ class TestEndToEnd(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("error", result)
 
+    def test_invalid_max_workers_raises(self):
+        with self.assertRaises(ValueError):
+            run_eval_checks(find_repo_root(), skill_name="numerical-stability", max_workers=0)
+
+    def test_parallel_and_sequential_results_match(self):
+        root = find_repo_root()
+        seq = run_eval_checks(root, skill_name="numerical-stability", max_workers=1)
+        par = run_eval_checks(root, skill_name="numerical-stability", max_workers=4)
+        self.assertEqual(seq, par)
+
 
 if __name__ == "__main__":
     unittest.main()

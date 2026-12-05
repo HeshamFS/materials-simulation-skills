@@ -23,10 +23,11 @@ from materials_simulation_skills.eval_runner import run_eval_checks  # noqa: E40
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skill", help="Run checks for one skill by name")
+    parser.add_argument("--workers", type=int, default=None, help="Parallel skill workers (default: auto)")
     parser.add_argument("--json", action="store_true", help="Emit JSON")
     args = parser.parse_args()
 
-    result = run_eval_checks(ROOT, skill_name=args.skill)
+    result = run_eval_checks(ROOT, skill_name=args.skill, max_workers=args.workers)
     if args.json:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["ok"] else 1
