@@ -129,6 +129,8 @@ def _grade_assertion(parsed: Any, spec: dict) -> tuple[bool, str]:
             # bool is a subclass of int; treat distinctly
             if expected == "number":
                 ok = isinstance(actual, (int, float)) and not isinstance(actual, bool)
+            elif expected == "int":
+                ok = isinstance(actual, int) and not isinstance(actual, bool)
             else:
                 ok = isinstance(actual, want)
         else:
@@ -148,8 +150,10 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
     if not isinstance(asserts, list):
         raise CheckError(f"script_check 'assert' must be a list: {check!r}")
 
-    script = (skill_dir / cmd[0]).resolve()
+    skill_root = skill_dir.resolve()
+    script = (skill_root / cmd[0]).resolve()
     expect_exit = int(check.get("expect_exit", 0))
+    timeout = int(check.get("timeout", 60))
     record: dict[str, Any] = {
         "description": check.get("description", " ".join(str(c) for c in cmd)),
         "cmd": cmd,
@@ -159,14 +163,21 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
         "error": None,
     }
 
-    if not script.exists():
+    if not script.is_relative_to(skill_root):
+        record["error"] = f"script escapes skill directory: {cmd[0]}"
+        return record
+    if not script.is_file():
         record["error"] = f"script not found: {cmd[0]}"
         return record
 
-    proc = subprocess.run(
-        [sys.executable, str(script), *[str(a) for a in cmd[1:]]],
-        cwd=skill_dir, capture_output=True, text=True, check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script), *[str(a) for a in cmd[1:]]],
+            cwd=skill_root, capture_output=True, text=True, check=False, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        record["error"] = f"timed out after {timeout}s"
+        return record
     record["exit_code"] = proc.returncode
     exit_ok = proc.returncode == expect_exit
     if not exit_ok:
@@ -176,7 +187,7 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
         )
 
     parsed = None
-    if proc.stdout.strip():
+    if proc.stdout.strip() and (asserts or expect_exit == 0):
         try:
             parsed = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:

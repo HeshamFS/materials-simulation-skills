@@ -26,7 +26,10 @@
       "description": "Perform spatial and temporal convergence analysis for solution verification — compute observed convergence orders from grid or timestep refinement studies, apply Richardson extrapolation to estimate discretization error, and calculate the Grid Convergence Index (GCI) per ASME V&V 20 standards. Use when verifying that a numerical solution converges at the expected rate, estimating the error on the finest mesh, checking whether grids are in the asymptotic range, or preparing formal verification reports, even if the user only asks \"is my mesh fine enough\" or \"how accurate is my solution.\"",
       "version": "1.2.3",
       "security_tier": "high",
-      "allowed_tools": [],
+      "allowed_tools": [
+        "Bash",
+        "Read"
+      ],
       "scripts": 4,
       "eval_cases": 8,
       "deterministic_checks": 8,
@@ -77,9 +80,10 @@
       "path": "skills/core-numerical/linear-solvers",
       "description": "Select and configure linear solvers for Ax=b systems arising in numerical simulations — choose between direct (LU, Cholesky) and iterative (CG, GMRES, BiCGSTAB, MINRES) methods, analyze sparsity patterns and matrix conditioning, recommend preconditioners (AMG, ILU, IC), apply row/column scaling, and diagnose convergence stagnation from residual histories. Use when setting up a linear solve for FEM/FVM assembly, debugging slow or stalled Krylov iterations, choosing a preconditioner for SPD or nonsymmetric systems, or investigating ill-conditioning, even if the user only says \"my solver is slow\" or \"GMRES won't converge.\"",
       "version": "1.2.3",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -105,9 +109,10 @@
       "path": "skills/core-numerical/mesh-generation",
       "description": "Plan and evaluate mesh generation for numerical simulations — estimate grid resolution from physics scales (interface width, boundary layers, wavelengths), check aspect ratios and skewness against quality thresholds, choose between structured, unstructured, and adaptive mesh refinement strategies, and compute grid sizing for 1D/2D/3D domains. Use when setting up a new mesh, diagnosing poor solver convergence caused by mesh quality, deciding how many points to place across a phase-field interface or boundary layer, or preparing a mesh convergence study, even if the user only asks \"what resolution do I need\" or \"why is my solver failing.\"",
       "version": "1.2.2",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -162,9 +167,10 @@
       "path": "skills/core-numerical/numerical-integration",
       "description": "Select and configure time integration methods for ODE and PDE simulations — choose among explicit Runge-Kutta, BDF, Rosenbrock, and Adams families, set relative and absolute error tolerances, implement adaptive step-size control with P/PI step-size controllers, plan IMEX operator splitting for mixed stiff and non-stiff terms, and estimate splitting errors. Use when picking an integrator for a new simulation, diagnosing step rejections or tolerance failures, setting up operator splitting for phase-field or reaction-diffusion problems, or deciding between explicit and implicit time marching, even if the user only says \"my solver keeps rejecting steps\" or \"which ODE method should I use.\"",
       "version": "1.2.3",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -385,9 +391,10 @@
       "path": "skills/ontology/ontology-mapper",
       "description": "Map materials science terms, crystal structures, and sample descriptions to standardized ontology classes and properties — resolve natural-language concepts to ontology entries with confidence scores, translate Bravais lattice types, space groups, and lattice constants into ontology-compliant annotations, and produce full sample metadata from structured descriptions. Supports any ontology in ontology_registry.json (CMSO, ASMO, etc.). Use when annotating simulation inputs with FAIR metadata, translating \"BCC iron\" or \"FCC copper\" into formal ontology terms, preparing machine- readable sample descriptions, or bridging between lab vocabulary and ontology vocabulary, even if the user only says \"what CMSO terms describe my material\" or \"annotate this sample for me.\"",
       "version": "1.2.3",
-      "security_tier": "low",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Grep",
         "Glob"
       ],
@@ -493,9 +500,10 @@
       "path": "skills/simulation-workflow/parameter-optimization",
       "description": "Explore and optimize simulation parameters via design of experiments (DOE), sensitivity analysis, and optimizer selection — generate Latin Hypercube, quasi-random, or factorial sample plans, rank parameter influence with sensitivity scores, recommend Bayesian optimization, CMA-ES, or gradient- based methods based on dimension and budget, and fit surrogate models for expensive evaluations. Use when calibrating material properties against experimental data, planning a parameter sweep, performing uncertainty quantification, or choosing an optimization strategy for a simulation with a limited evaluation budget, even if the user only says \"which parameters matter most\" or \"how do I calibrate my model.\"",
       "version": "1.2.3",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -521,9 +529,10 @@
       "path": "skills/simulation-workflow/performance-profiling",
       "description": "Identify computational bottlenecks, analyze parallel scaling, estimate memory requirements, and generate optimization recommendations for materials simulations — parse timing logs to find dominant phases (solver, assembly, I/O), evaluate strong and weak scaling efficiency, profile memory from mesh and field parameters, and detect bottlenecks with actionable fix suggestions. Use when a simulation is running slower than expected, investigating MPI scaling efficiency, planning HPC resource allocation, deciding whether to tune the preconditioner or reduce I/O frequency, or estimating if a problem fits in available RAM, even if the user only says \"my simulation is too slow\" or \"how many nodes do I need.\"",
       "version": "1.2.2",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -549,9 +558,10 @@
       "path": "skills/simulation-workflow/post-processing",
       "description": "Extract, analyze, and summarize simulation output data — pull spatial fields at specific timesteps, compute time-series trends and detect steady state, extract line profiles through the domain, generate statistical summaries and distributions, calculate derived quantities (gradients, fluxes, volume fractions, interface area), compare results against analytical solutions or experimental data, and produce automated analysis reports. Use when interpreting finished simulation results, checking mass or energy conservation, comparing two runs or meshes, extracting interface profiles from phase-field output, or preparing publication-quality analysis, even if the user only says \"what do my results look like\" or \"did my simulation reach steady state.\"",
       "version": "1.1.4",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"
@@ -577,9 +587,10 @@
       "path": "skills/simulation-workflow/simulation-orchestrator",
       "description": "Orchestrate multi-simulation campaigns — generate parameter sweep configurations (grid, linspace, or Latin Hypercube sampling), initialize and track batch job campaigns, monitor job completion status, and aggregate results with summary statistics across all runs. Use when running a parameter study across dt, kappa, or other simulation inputs, managing dozens or hundreds of simulation configurations, combining outputs from completed batch runs to find the best result, or automating the generate-run-collect workflow for systematic studies, even if the user only says \"I need to try many parameter combinations\" or \"how do I organize a sweep.\"",
       "version": "1.1.4",
-      "security_tier": "medium",
+      "security_tier": "high",
       "allowed_tools": [
         "Read",
+        "Bash",
         "Write",
         "Grep",
         "Glob"

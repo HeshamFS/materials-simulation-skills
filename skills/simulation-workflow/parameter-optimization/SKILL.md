@@ -11,13 +11,13 @@ description: >
   quantification, or choosing an optimization strategy for a simulation
   with a limited evaluation budget, even if the user only says "which
   parameters matter most" or "how do I calibrate my model."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
   version: "1.2.3"
-  security_tier: medium
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -201,14 +201,14 @@ python3 scripts/surrogate_builder.py --x 0,1,2 --y 10,12,15 --model rbf --json
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, and user data files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save DOE sample plans, sensitivity rankings, or optimizer recommendations; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate relevant files and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing user-provided parameter names and constraints
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) limits the agent to read/write operations only
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated flags
 - Parameter names are sanitized before use, preventing injection via crafted identifiers
 
 ## Limitations

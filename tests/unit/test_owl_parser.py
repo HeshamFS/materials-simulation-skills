@@ -132,6 +132,78 @@ class TestOwlParser(unittest.TestCase):
         with self.assertRaises(ValueError):
             OWL_PARSER.parse_owl("http://example.org/insecure.owl")
 
+    def test_non_https_schemes_rejected(self):
+        for url in ("ftp://example.org/a.owl", "file:///etc/passwd"):
+            with self.assertRaises(ValueError):
+                OWL_PARSER.parse_owl(url)
+
+    def test_private_and_loopback_https_urls_rejected(self):
+        for url in (
+            "https://127.0.0.1/test.owl",
+            "https://localhost/test.owl",
+            "https://169.254.169.254/latest/meta-data/",
+            "https://10.0.0.1/internal.owl",
+            "https://[::1]/test.owl",
+        ):
+            with self.assertRaises(ValueError):
+                OWL_PARSER.parse_owl(url)
+
+    def test_external_and_nested_xml_entities_rejected(self):
+        xxe = (
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+        )
+        laughs = (
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE lolz [<!ENTITY a "lol"><!ENTITY b "&a;&a;">]>'
+            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+        )
+        for payload in (xxe, laughs):
+            tmp = tempfile.NamedTemporaryFile(
+                suffix=".owl", mode="w", delete=False, encoding="utf-8",
+            )
+            tmp.write(payload)
+            tmp.close()
+            try:
+                with self.assertRaises(ValueError):
+                    OWL_PARSER.parse_owl(tmp.name)
+            finally:
+                os.unlink(tmp.name)
+
+    def test_benign_namespace_entities_allowed(self):
+        protege_owl = (
+            '<?xml version="1.0"?>\n'
+            '<!DOCTYPE rdf:RDF [<!ENTITY xsd "http://www.w3.org/2001/XMLSchema#">]>\n'
+            '<rdf:RDF xmlns:owl="http://www.w3.org/2002/07/owl#"'
+            ' xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"'
+            ' xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">'
+            '<owl:Class rdf:about="http://example.org/test#Sample">'
+            '<rdfs:label>Sample</rdfs:label></owl:Class></rdf:RDF>'
+        )
+        tmp = tempfile.NamedTemporaryFile(
+            suffix=".owl", mode="w", delete=False, encoding="utf-8",
+        )
+        tmp.write(protege_owl)
+        tmp.close()
+        try:
+            res = OWL_PARSER.parse_owl(tmp.name)
+            self.assertEqual(len(res["classes"]), 1)
+        finally:
+            os.unlink(tmp.name)
+
+    def test_cyclic_class_hierarchy_does_not_recurse_infinitely(self):
+        classes = [
+            {"label": "Root", "parent": None},
+            {"label": "A", "parent": "Root"},
+            {"label": "B", "parent": "A"},
+            {"label": "A", "parent": "B"},
+        ]
+        tree = OWL_PARSER._build_hierarchy(classes)
+        self.assertIn("Root", tree)
+        self.assertIn("A", tree["Root"])
+        self.assertIn("B", tree["Root"]["A"])
+
 
 if __name__ == "__main__":
     unittest.main()

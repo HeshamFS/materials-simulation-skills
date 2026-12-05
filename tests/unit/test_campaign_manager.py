@@ -197,17 +197,30 @@ class TestCampaignManager(unittest.TestCase):
             self.assertIn("config_file", job)
 
     def test_command_template_rejects_shell_chaining(self):
-        """Test that dangerous shell operators in command template are rejected."""
-        with self.assertRaises(ValueError):
-            self.mod.init_campaign(self.sweep_dir, "python sim.py; rm -rf /")
-        with self.assertRaises(ValueError):
-            self.mod.init_campaign(self.sweep_dir, "python sim.py | evil")
-        with self.assertRaises(ValueError):
-            self.mod.init_campaign(self.sweep_dir, "python sim.py && evil")
-        with self.assertRaises(ValueError):
-            self.mod.init_campaign(self.sweep_dir, "python sim.py `whoami`")
-        with self.assertRaises(ValueError):
-            self.mod.init_campaign(self.sweep_dir, "python sim.py $(whoami)")
+        """Test that dangerous shell operators, redirections, and newlines are rejected."""
+        for bad in (
+            "python sim.py; rm -rf /",
+            "python sim.py | evil",
+            "python sim.py && evil",
+            "python sim.py `whoami`",
+            "python sim.py $(whoami)",
+            "python sim.py --config {config}\nwhoami",
+            "python sim.py --config {config}\rwhoami",
+            "python sim.py --config {config} > /tmp/pwn",
+            "python sim.py --config {config} < /etc/passwd",
+            "   ",
+        ):
+            with self.assertRaises(ValueError, msg=f"expected rejection for {bad!r}"):
+                self.mod.init_campaign(self.sweep_dir, bad)
+
+    def test_manifest_rejects_config_path_traversal(self):
+        """Manifest entries escaping config_dir must be rejected on all OSes."""
+        for bad_entry in ("../outside.json", "..\\outside.json", "/etc/passwd"):
+            bad_manifest = dict(self.manifest, configs=[bad_entry])
+            with open(os.path.join(self.sweep_dir, "manifest.json"), "w", encoding="utf-8") as f:
+                json.dump(bad_manifest, f)
+            with self.assertRaises(ValueError, msg=f"expected rejection for {bad_entry!r}"):
+                self.mod.init_campaign(self.sweep_dir, "python sim.py --config {config}")
 
     def test_config_path_is_shell_quoted(self):
         """Test that config paths are shell-escaped in generated commands."""

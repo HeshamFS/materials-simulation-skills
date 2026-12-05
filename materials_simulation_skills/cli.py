@@ -92,11 +92,12 @@ def _cmd_metrics(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    cwd = Path.cwd()
+    root = find_repo_root(cwd)
     script_args = list(args.script_args)
     if script_args and script_args[0] == "--":
         script_args = script_args[1:]
-    return run_skill_script(root, args.skill_name, args.script_name, script_args)
+    return run_skill_script(root, args.skill_name, args.script_name, script_args, cwd=cwd)
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
@@ -124,7 +125,8 @@ def _cmd_bundles(args: argparse.Namespace) -> int:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    cwd = Path.cwd()
+    root = find_repo_root(cwd)
     bundle_skills = resolve_bundle(root, args.bundle) if args.bundle else None
     installed = install_skills(
         root=root,
@@ -135,6 +137,7 @@ def _cmd_install(args: argparse.Namespace) -> int:
         dest=Path(args.dest) if args.dest else None,
         force=args.force,
         bundle_skills=bundle_skills,
+        project_root=cwd,
     )
     if args.json:
         _print_json({"installed": [str(path) for path in installed]})
@@ -187,9 +190,10 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
     )
     install_parser.add_argument("--scope", choices=["user", "project"], default="user")
-    install_parser.add_argument("--skill", help="Skill name to install")
-    install_parser.add_argument("--bundle", help="Bundle name to install (see `mss bundles`)")
-    install_parser.add_argument("--all", action="store_true", help="Install all skills")
+    target_group = install_parser.add_mutually_exclusive_group(required=True)
+    target_group.add_argument("--skill", help="Skill name to install")
+    target_group.add_argument("--bundle", help="Bundle name to install (see `mss bundles`)")
+    target_group.add_argument("--all", action="store_true", help="Install all skills")
     install_parser.add_argument("--dest", help="Override destination directory")
     install_parser.add_argument("--force", action="store_true", help="Replace existing destination")
     install_parser.add_argument("--json", action="store_true", help="Emit JSON")

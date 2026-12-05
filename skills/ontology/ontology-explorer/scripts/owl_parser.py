@@ -2,12 +2,24 @@
 """Parse an OWL/XML ontology file and extract its structure."""
 
 import argparse
+import ipaddress
 import json
+import os
+import re
+import socket
 import sys
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional
-from urllib.request import urlopen
 from urllib.error import URLError
+from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, build_opener
+
+MAX_OWL_BYTES = 50 * 1024 * 1024  # 50 MB cap for local and remote OWL files
+_MAX_ENTITY_DECLS = 256
+_MAX_HIERARCHY_DEPTH = 256
+_SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]{1,})://")
+_ENTITY_DECL_RE = re.compile(rb"<!ENTITY\s+([^>]+)>", re.IGNORECASE)
+_EXTERNAL_ENTITY_RE = re.compile(rb"\b(?:SYSTEM|PUBLIC)\b", re.IGNORECASE)
 
 # OWL/RDF/RDFS namespace URIs
 NS = {
@@ -128,12 +140,119 @@ def _build_hierarchy(classes: List[Dict]) -> Dict:
         parent = cls.get("parent")
         children_map.setdefault(parent, []).append(cls["label"])
 
-    def _subtree(label: str) -> Dict:
+    def _subtree(label: str, ancestors: frozenset[str], depth: int) -> Dict:
+        if depth >= _MAX_HIERARCHY_DEPTH:
+            return {}
         kids = children_map.get(label, [])
-        return {k: _subtree(k) for k in sorted(kids)}
+        result: Dict = {}
+        for k in sorted(kids):
+            if k in ancestors:
+                continue
+            result[k] = _subtree(k, ancestors | {k}, depth + 1)
+        return result
 
     roots = children_map.get(None, [])
-    return {r: _subtree(r) for r in sorted(roots)}
+    return {r: _subtree(r, frozenset({r}), 0) for r in sorted(roots)}
+
+
+def _is_disallowed_ip(addr: str) -> bool:
+    """Return True if an IP address is loopback, private, link-local, or reserved."""
+    ip = ipaddress.ip_address(addr.split("%", 1)[0])
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def _validate_https_url(url: str) -> None:
+    """Validate that a remote URL uses HTTPS and targets a public host."""
+    parsed = urlparse(url)
+    if parsed.scheme.lower() != "https":
+        raise ValueError(
+            "Insecure URL rejected: only https:// URLs are accepted for "
+            f"remote OWL sources (got {parsed.scheme}://)"
+        )
+    host = parsed.hostname
+    if not host:
+        raise ValueError("Invalid HTTPS URL: missing hostname")
+    if host.lower() in {"localhost", "localhost.localdomain"}:
+        raise ValueError(f"Blocked non-public host in OWL URL: {host!r}")
+    port = parsed.port or 443
+    try:
+        # Check literal IP first so invalid/private IPs fail without DNS lookup.
+        if _is_disallowed_ip(host):
+            raise ValueError(f"Blocked non-public IP address in OWL URL: {host!r}")
+        return
+    except ValueError as exc:
+        if "Blocked non-public" in str(exc):
+            raise
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ValueError(f"Cannot resolve host {host!r}: {exc}") from exc
+    for info in infos:
+        sockaddr = info[4]
+        if sockaddr and _is_disallowed_ip(sockaddr[0]):
+            raise ValueError(
+                f"Blocked remote OWL URL resolving to non-public IP: {host!r}"
+            )
+
+
+class _SafeHttpsRedirectHandler(HTTPRedirectHandler):
+    """Redirect handler that re-validates every redirect target as public HTTPS."""
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_https_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _validate_xml_bytes(xml_bytes: bytes) -> None:
+    """Reject oversized XML, external entities, and nested entity expansions."""
+    if len(xml_bytes) > MAX_OWL_BYTES:
+        raise ValueError(
+            f"OWL source exceeds maximum size of {MAX_OWL_BYTES} bytes"
+        )
+    decls = _ENTITY_DECL_RE.findall(xml_bytes)
+    if len(decls) > _MAX_ENTITY_DECLS:
+        raise ValueError(
+            f"OWL source defines too many XML entities ({len(decls)} > {_MAX_ENTITY_DECLS})"
+        )
+    for decl in decls:
+        if _EXTERNAL_ENTITY_RE.search(decl):
+            raise ValueError("External XML entity declarations (SYSTEM/PUBLIC) are rejected")
+        # Reject entity definitions whose replacement text references another entity
+        # (prevents Billion Laughs / exponential entity expansion).
+        quoted = re.findall(rb'"([^"]*)"|\'([^\']*)\'', decl)
+        for double_q, single_q in quoted:
+            val = double_q or single_q
+            if b"&" in val:
+                raise ValueError("Nested XML entity references are rejected")
+
+
+def _read_remote_owl(url: str) -> bytes:
+    """Fetch an HTTPS OWL document with redirect/SSRF validation and size cap."""
+    _validate_https_url(url)
+    opener = build_opener(_SafeHttpsRedirectHandler())
+    with opener.open(url, timeout=30) as resp:
+        chunks: List[bytes] = []
+        total = 0
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_OWL_BYTES:
+                raise ValueError(
+                    f"Remote OWL source exceeds maximum size of {MAX_OWL_BYTES} bytes"
+                )
+            chunks.append(chunk)
+        return b"".join(chunks)
 
 
 def parse_owl(source: str) -> Dict:
@@ -155,19 +274,26 @@ def parse_owl(source: str) -> Dict:
     ValueError
         If the source cannot be read or parsed.
     """
-    if source.startswith("http://"):
+    scheme_match = _SCHEME_RE.match(source)
+    if scheme_match and scheme_match.group(1).lower() != "https":
         raise ValueError(
             "Insecure URL rejected: only https:// URLs are accepted for "
-            "remote OWL sources (got http://)"
+            f"remote OWL sources (got {scheme_match.group(1).lower()}://)"
         )
     try:
-        if source.startswith("https://"):
-            with urlopen(source, timeout=30) as resp:
-                xml_bytes = resp.read()
-            root = ET.fromstring(xml_bytes)
+        if scheme_match:
+            xml_bytes = _read_remote_owl(source)
         else:
-            tree = ET.parse(source)
-            root = tree.getroot()
+            if not os.path.isfile(source):
+                raise FileNotFoundError(f"OWL file not found: {source}")
+            if os.path.getsize(source) > MAX_OWL_BYTES:
+                raise ValueError(
+                    f"OWL file exceeds maximum size of {MAX_OWL_BYTES} bytes"
+                )
+            with open(source, "rb") as handle:
+                xml_bytes = handle.read(MAX_OWL_BYTES + 1)
+        _validate_xml_bytes(xml_bytes)
+        root = ET.fromstring(xml_bytes)
     except (ET.ParseError, FileNotFoundError, URLError, OSError) as exc:
         raise ValueError(f"Cannot parse OWL source: {exc}") from exc
 
