@@ -43,7 +43,8 @@
         "Richardson extrapolation for discretization error estimation",
         "Method of Manufactured Solutions (MMS) for code verification",
         "AIAA verification and validation guidelines"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "differentiation-schemes",
@@ -72,7 +73,8 @@
         "Lele (1992), Compact finite difference schemes with spectral-like resolution",
         "Richardson extrapolation and grid-convergence (observed-order) verification",
         "Jiang & Shu (1996), ENO/WENO essentially non-oscillatory schemes"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "linear-solvers",
@@ -101,7 +103,8 @@
         "Saad & Schultz (1986), GMRES restarted Krylov method",
         "Ruge & Stüben (1987), Algebraic Multigrid (AMG) classical coarsening",
         "Ruiz (2001) equilibration; Sinkhorn & Knopp (1967) doubly-stochastic scaling"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "mesh-generation",
@@ -130,7 +133,8 @@
         "Shewchuk (2002), What Is a Good Linear Finite Element? (triangle radius-ratio and minimum-angle quality, Delaunay)",
         "Jasak (1996) / OpenFOAM finite-volume non-orthogonality correction",
         "Roache (1998), Verification and Validation in Computational Science (grid/mesh convergence study)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "nonlinear-solvers",
@@ -159,7 +163,8 @@
         "Kelley (1995), Iterative Methods for Linear and Nonlinear Equations (inexact Newton, Newton-Krylov); Eisenstat & Walker (1996) forcing sequence",
         "Walker & Ni (2011), Anderson acceleration for fixed-point iterations (Anderson 1965)",
         "Levenberg (1944) / Marquardt (1963), Levenberg-Marquardt method for nonlinear least-squares"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "numerical-integration",
@@ -188,7 +193,8 @@
         "Gustafsson (1991/1994), control-theoretic PI step-size control",
         "Strang (1968), operator splitting; with Lie-Trotter and Marchuk-Strang variants",
         "Eyre (1998), unconditionally gradient-stable convex splitting for phase-field (Allen-Cahn / Cahn-Hilliard)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "numerical-stability",
@@ -217,7 +223,8 @@
         "Dahlquist A-stability / L-stability theory for time integrators",
         "BDF (Gear) and Radau IIA / Rosenbrock methods for stiff systems",
         "IEEE 754 double precision (conditioning thresholds, κ ≈ 1/eps)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "time-stepping",
@@ -245,7 +252,8 @@
         "von Neumann stability analysis (Fourier/diffusion and Courant number limits)",
         "Daly (2006), optimal checkpoint interval formula",
         "Young (1974), first-order checkpoint interval refinement"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "fair-simulation-packager",
@@ -273,7 +281,8 @@
         "OPTIMADE API specification",
         "NOMAD Metainfo / Materials Project metadata schema",
         "FIPS 180-4 Secure Hash Standard (SHA-256)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "hpc-runtime-doctor",
@@ -301,7 +310,8 @@
         "MPI Standard (MPI Forum) process/rank model",
         "OpenMP API specification (OMP_NUM_THREADS thread/task affinity)",
         "NVIDIA CUDA programming model and Kokkos performance-portability backend"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "slurm-job-script-generator",
@@ -328,7 +338,8 @@
         "SchedMD SLURM sbatch specification (#SBATCH directives, directive-ordering rule, --mem units, --time formats)",
         "SchedMD SLURM srun task-launch model (srun --ntasks/--cpus-per-task placement, --gpu-bind/--ntasks-per-gpu)",
         "MPI standard (MPI Forum) and OpenMP API for hybrid MPI+OpenMP layout (OMP_NUM_THREADS = cpus-per-task)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "skill-evaluator",
@@ -357,7 +368,8 @@
         "von Neumann stability analysis (FTCS Fourier-number example used in the grading rubric)",
         "Held-out / with-vs-without baseline (A/B delta) evaluation methodology",
         "Per-CLI vendor headless specifications (claude -p, codex exec, cursor-agent, copilot, amp, opencode, grok)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "ontology-explorer",
@@ -383,7 +395,8 @@
         "OCDO ontologies: CMSO and ASMO (plus CDCO/PODO/PLDO/LDO ecosystem), Helmholtz Metadata Collaboration PURL IRIs",
         "QUDT (Quantities, Units, Dimensions and Types) vocabulary for physical units (ASMO has unit)",
         "International Tables for Crystallography: space group numbers 1-230 (Hermann-Mauguin symbols) and the 14 Bravais lattices"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "ontology-mapper",
@@ -410,6 +423,9 @@
         "ASMO (Atomistic Simulation Methods Ontology)",
         "International Tables for Crystallography (7 crystal systems, 14 Bravais lattices via Pearson symbols, 230 space groups)",
         "FAIR data principles (Wilkinson et al. 2016)"
+      ],
+      "depends_on": [
+        "ontology-explorer"
       ]
     },
     {
@@ -435,6 +451,9 @@
         "ASMO — Atomistic Simulation Methods Ontology (OCDO)",
         "W3C OWL 2 / RDFS domain, range, and rdfs:subClassOf semantics",
         "FAIR Guiding Principles (Wilkinson et al. 2016)"
+      ],
+      "depends_on": [
+        "ontology-explorer"
       ]
     },
     {
@@ -464,7 +483,8 @@
         "GNU GDB, Valgrind, and AddressSanitizer (ASan) memory-fault debugging tools",
         "LAMMPS / VASP / Quantum ESPRESSO / MOOSE solver error diagnostics (e.g. 'Lost atoms', ZBRENT nonconvergence)",
         "Zeller (2009), Why Programs Fail: delta debugging / one-change-at-a-time minimal reproducing case"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "md-analysis-planner",
@@ -492,7 +512,8 @@
         "Einstein relation for self-diffusion, D = lim MSD/(2*d*t)",
         "Allen & Tildesley, Computer Simulation of Liquids (RDF, coordination, VACF/VDOS, block averaging)",
         "Flyvbjerg & Petersen (1989), block-averaging error estimation"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "parameter-optimization",
@@ -521,7 +542,8 @@
         "Morris (1991) Elementary Effects screening method",
         "Saltelli et al. (2008), Global Sensitivity Analysis: The Primer (Sobol indices / Saltelli estimator)",
         "CMA-ES (Hansen & Ostermeier 2001)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "performance-profiling",
@@ -550,7 +572,8 @@
         "Gropp, Lusk & Skjellum (1999), Using MPI (parallel scaling and communication)",
         "Saad (2003), Iterative Methods for Sparse Linear Systems (solver/preconditioner choice)",
         "Karypis & Kumar (1998), METIS multilevel graph partitioning (load balancing)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "post-processing",
@@ -579,7 +602,8 @@
         "Marching squares/cubes iso-surface extraction (Lorensen & Cline, 1987)",
         "Central finite differences for gradient computation",
         "Cahn-Hilliard (conserved) and Allen-Cahn (non-conserved) phase-field dynamics"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "simulation-orchestrator",
@@ -608,7 +632,8 @@
         "Sobol (2001) variance-based global sensitivity indices",
         "Morris (1991) elementary-effects screening",
         "Tukey (1977) 1.5x IQR outlier rule"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "simulation-validator",
@@ -637,7 +662,8 @@
         "IEEE 754 floating-point arithmetic (NaN / Inf / overflow detection)",
         "Variational / gradient-flow energy dissipation for Allen-Cahn and Cahn-Hilliard phase-field models",
         "Conservation laws (mass / energy / momentum drift checks)"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "workflow-engine-mapper",
@@ -666,7 +692,8 @@
         "Huber et al. (2020), AiiDA 1.0 provenance/workflow framework",
         "Janssen et al. (2019), pyiron integrated development environment",
         "Jain et al. (2013), The Materials Project / input sets"
-      ]
+      ],
+      "depends_on": []
     },
     {
       "name": "benchmark-and-mms-planner",
@@ -694,7 +721,8 @@
         "Roache (1998), Verification and Validation in Computational Science and Engineering",
         "Salari & Knupp (2000), Code Verification by the Method of Manufactured Solutions",
         "Celik et al. (2008), GCI procedure (Richardson-extrapolation grid-convergence index)"
-      ]
+      ],
+      "depends_on": []
     }
   ],
   "bundles": [

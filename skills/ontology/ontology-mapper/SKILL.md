@@ -30,6 +30,8 @@ metadata:
     - "ASMO (Atomistic Simulation Methods Ontology)"
     - "International Tables for Crystallography (7 crystal systems, 14 Bravais lattices via Pearson symbols, 230 space groups)"
     - "FAIR data principles (Wilkinson et al. 2016)"
+  depends_on:
+    - ontology-explorer
 ---
 
 # Ontology Mapper

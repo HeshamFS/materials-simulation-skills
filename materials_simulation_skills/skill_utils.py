@@ -28,14 +28,16 @@ class SkillRecord:
     category: str
     path: Path
     description: str
+    depends_on: tuple[str, ...] = ()
 
 
 def find_repo_root(start: Path | None = None) -> Path:
-    """Find a repository root containing the skills directory."""
+    """Find a repository or installed package root containing the skills directory."""
     start = (start or Path.cwd()).resolve()
     candidates = [start, *start.parents]
-    package_root = Path(__file__).resolve().parents[1]
-    candidates.extend([package_root, *package_root.parents])
+    package_dir = Path(__file__).resolve().parent
+    package_root = package_dir.parent
+    candidates.extend([package_dir / "_bundled", package_root, *package_root.parents])
     for candidate in candidates:
         skills_dir = candidate / SKILL_ROOT
         if skills_dir.is_dir() and ((candidate / "pyproject.toml").exists() or (skills_dir / "__init__.py").exists()):
@@ -131,25 +133,20 @@ def expected_security_tier(allowed_tools: list[str]) -> str:
     return "low"
 
 
-def frontmatter_standards(skill_dir: Path) -> list[str]:
-    """Extract the ``metadata.standards`` list from a SKILL.md (no YAML dependency).
-
-    Supports block style (``standards:`` then ``- item`` lines) and inline flow
-    style (``standards: ["a", "b"]``). Returns [] if absent.
-    """
-    text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
-    fm = text.split("\n---\n", 1)[0]
+def _frontmatter_list(skill_dir: Path, key: str) -> list[str]:
+    """Extract a YAML list under ``metadata.<key>`` (inline flow or block style)."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
     out: list[str] = []
     in_block = False
     for line in fm.splitlines():
-        flow = re.match(r"^\s*standards:\s*\[(.+)\]\s*$", line)
+        flow = re.match(rf"^\s*{re.escape(key)}:\s*\[(.*)\]\s*$", line)
         if flow:
             for item in flow.group(1).split(","):
                 item = item.strip().strip('"').strip("'")
                 if item:
                     out.append(item)
             return out
-        if re.match(r"^\s*standards:\s*$", line):
+        if re.match(rf"^\s*{re.escape(key)}:\s*$", line):
             in_block = True
             continue
         if in_block:
@@ -159,6 +156,20 @@ def frontmatter_standards(skill_dir: Path) -> list[str]:
             elif line.strip():
                 break
     return out
+
+
+def frontmatter_standards(skill_dir: Path) -> list[str]:
+    """Extract the ``metadata.standards`` list from a SKILL.md (no YAML dependency).
+
+    Supports block style (``standards:`` then ``- item`` lines) and inline flow
+    style (``standards: ["a", "b"]``). Returns [] if absent.
+    """
+    return _frontmatter_list(skill_dir, "standards")
+
+
+def frontmatter_depends_on(skill_dir: Path) -> list[str]:
+    """Extract the ``metadata.depends_on`` list of sibling skill names."""
+    return _frontmatter_list(skill_dir, "depends_on")
 
 
 def load_skill_records(root: Path | None = None) -> list[SkillRecord]:
@@ -176,6 +187,7 @@ def load_skill_records(root: Path | None = None) -> list[SkillRecord]:
                 category=category,
                 path=skill_dir,
                 description=str(frontmatter.get("description", "")),
+                depends_on=tuple(frontmatter_depends_on(skill_dir)),
             )
         )
     return records
@@ -236,8 +248,10 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
     root = find_repo_root(root)
     errors: list[str] = []
     warnings: list[str] = []
+    all_skill_dirs = iter_skill_dirs(root)
+    known_skill_names = {d.name for d in all_skill_dirs}
     selected = []
-    for skill_dir in iter_skill_dirs(root):
+    for skill_dir in all_skill_dirs:
         if skill_name and skill_dir.name != skill_name:
             continue
         selected.append(skill_dir)
@@ -270,6 +284,11 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
                 f"{rel}/SKILL.md: missing metadata.standards "
                 f"(cite the authoritative standard(s)/reference(s) the skill is grounded in)"
             )
+        for dep in frontmatter_depends_on(skill_dir):
+            if dep == name or dep == skill_dir.name:
+                errors.append(f"{rel}/SKILL.md: metadata.depends_on cannot reference itself ({dep!r})")
+            elif dep not in known_skill_names:
+                errors.append(f"{rel}/SKILL.md: metadata.depends_on references unknown skill {dep!r}")
 
         content = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
         if "## Security" not in content:
@@ -396,6 +415,29 @@ def default_install_dir(agent: str, scope: str, root: Path) -> Path:
     return mapping[agent]
 
 
+def resolve_skill_dependencies(
+    root: Path, requested: list[SkillRecord],
+) -> list[SkillRecord]:
+    """Expand requested skills with their transitive ``depends_on`` skills (cycle-safe)."""
+    by_name = {r.name: r for r in load_skill_records(root)}
+    ordered: list[SkillRecord] = []
+    visited: set[str] = set()
+
+    def _visit(record: SkillRecord) -> None:
+        if record.name in visited:
+            return
+        visited.add(record.name)
+        for dep_name in record.depends_on:
+            if dep_name not in by_name:
+                raise KeyError(f"Unknown skill dependency {dep_name!r} required by {record.name!r}")
+            _visit(by_name[dep_name])
+        ordered.append(record)
+
+    for rec in requested:
+        _visit(rec)
+    return ordered
+
+
 def install_skills(
     root: Path,
     agent: str,
@@ -415,11 +457,13 @@ def install_skills(
     target_base = project_root if project_root is not None else root
     target_root = (dest or default_install_dir(agent, scope, target_base)).expanduser().resolve()
     if install_all:
-        records = load_skill_records(root)
+        requested = load_skill_records(root)
     elif bundle_skills:
-        records = [find_skill(root, n) for n in bundle_skills]
+        requested = [find_skill(root, n) for n in bundle_skills]
     else:
-        records = [find_skill(root, skill_name or "")]
+        requested = [find_skill(root, skill_name or "")]
+    explicit_names = {r.name for r in requested}
+    records = resolve_skill_dependencies(root, requested)
     installed: list[Path] = []
     target_root.mkdir(parents=True, exist_ok=True)
     for record in records:
@@ -428,6 +472,8 @@ def install_skills(
         target = target_root / record.name
         if target.exists():
             if not force:
+                if record.name not in explicit_names:
+                    continue
                 raise FileExistsError(f"Destination already exists: {target}")
             shutil.rmtree(target)
         shutil.copytree(record.path, target, ignore=_INSTALL_IGNORE)

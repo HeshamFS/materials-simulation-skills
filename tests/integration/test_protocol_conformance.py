@@ -124,6 +124,21 @@ class TestValidatorCatchesViolations(unittest.TestCase):
         sdir = find_repo_root() / "skills" / "core-numerical" / "convergence-study"
         self.assertEqual(frontmatter_allowed_tools(sdir), ["Bash", "Read"])
 
+    def test_unknown_and_self_depends_on_are_rejected(self):
+        import tempfile
+        for dep in ("nonexistent-skill", "demo-skill"):
+            skill_md = (
+                "---\nname: demo-skill\ndescription: Demo.\nallowed-tools: Read, Bash\n"
+                f"metadata:\n  security_tier: high\n  standards:\n    - Standard A\n  depends_on:\n    - {dep}\n---\n"
+                "## Verification checklist\n## Common pitfalls\n## Security\n"
+                "### Input Validation\n### File Access\n### Tool Restrictions\n### Safety Measures\n"
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                root = self._make_fake_repo(tmp, skill_md, with_script=True)
+                result = validate_skills(root, skill_name="demo-skill")
+                self.assertFalse(result["ok"], msg=f"expected failure for depends_on={dep}")
+                self.assertTrue(any("depends_on" in e for e in result["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

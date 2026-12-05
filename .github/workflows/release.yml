@@ -38,8 +38,10 @@ jobs:
           python -m venv "$RUNNER_TEMP/wheel-venv"
           "$RUNNER_TEMP/wheel-venv/bin/pip" install dist/*.whl
           cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -c "import importlib.util; assert importlib.util.find_spec('skills') is None, 'top-level skills package should not be installed'"
           "$RUNNER_TEMP/wheel-venv/bin/mss" list
           "$RUNNER_TEMP/wheel-venv/bin/mss" run numerical-stability cfl_checker -- --dx 0.01 --dt 0.001 --velocity 2.0 --json
+          "$RUNNER_TEMP/wheel-venv/bin/mss" eval --skill numerical-stability
 
       - uses: actions/upload-artifact@v7
         with:
