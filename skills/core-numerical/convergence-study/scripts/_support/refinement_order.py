@@ -37,8 +37,10 @@ def observed_order(h1, h2, h3, f1, f2, f3):
         return ratio_log-target
 
     lo, hi = -1., 1.
-    while residual(lo) > 0 and lo > -1024: lo *= 2
-    while residual(hi) < 0 and hi < 1024: hi *= 2
+    while residual(lo) > 0 and lo > -1024:
+        lo *= 2
+    while residual(hi) < 0 and hi < 1024:
+        hi *= 2
     if residual(lo) > 0 or residual(hi) < 0:
         raise ValueError("observed order outside supported [-1024, 1024] range")
     for _ in range(120):
@@ -46,8 +48,10 @@ def observed_order(h1, h2, h3, f1, f2, f3):
         err = residual(mid)
         if abs(err) < 1e-13:
             return mid
-        if err < 0: lo = mid
-        else: hi = mid
+        if err < 0:
+            lo = mid
+        else:
+            hi = mid
     p = (lo+hi)/2
     if abs(residual(p)) > 1e-10:
         raise ValueError("observed-order root residual did not converge")

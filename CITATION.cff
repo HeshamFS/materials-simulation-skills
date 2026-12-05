@@ -2,7 +2,9 @@ cff-version: 1.2.0
 message: "If you use Materials Simulation Skills in research or teaching, please cite it."
 title: "Materials Simulation Skills"
 authors:
-  - name: "Materials Simulation Skills Contributors"
+  - family-names: "Salama"
+    given-names: "Hesham"
+    email: "info@heshamsalama.dev"
 repository-code: "https://github.com/HeshamFS/materials-simulation-skills"
 url: "https://github.com/HeshamFS/materials-simulation-skills"
 license: "Apache-2.0"

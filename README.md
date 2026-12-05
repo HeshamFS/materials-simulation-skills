@@ -164,6 +164,21 @@ python -m pytest tests/       # full test suite
 
 ---
 
+## Citation
+
+If you use Materials Simulation Skills in research or teaching, please cite it (see also [CITATION.cff](CITATION.cff)):
+
+```bibtex
+@software{salama2026materials_simulation_skills,
+  author  = {Salama, Hesham},
+  title   = {Materials Simulation Skills},
+  version = {1.0.0},
+  year    = {2026},
+  url     = {https://github.com/HeshamFS/materials-simulation-skills},
+  license = {Apache-2.0}
+}
+```
+
 ## License
 
 [Apache 2.0](LICENSE)

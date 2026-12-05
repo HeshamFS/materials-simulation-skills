@@ -49,8 +49,10 @@ def parse_units(value: str) -> Dict[str, str]:
 def file_record(path_value: str) -> Dict:
     _reject_control(path_value, "path")
     path = Path(path_value)
-    record = {"path": path_value, "exists": path.exists()}
-    if not path.exists():
+    if path.is_dir():
+        raise ValueError(f"path is a directory, expected a file: {path_value}")
+    record = {"path": path_value, "exists": path.is_file()}
+    if not path.is_file():
         return record
     size = path.stat().st_size
     if size > MAX_FILE_SIZE:

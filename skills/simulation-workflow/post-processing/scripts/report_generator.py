@@ -166,7 +166,10 @@ def analyze_field_files(directory: str, files: List[str]) -> Dict[str, Any]:
                 if resolved is None:
                     continue
                 flat = flatten_list(resolved)
-                if flat and all(isinstance(x, (int, float)) for x in flat):
+                if flat and all(
+                    isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+                    for x in flat
+                ):
                     analysis["final_state"][key] = {
                         "min": min(flat),
                         "max": max(flat),
@@ -251,7 +254,10 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
 
                 # Analyze convergence for common quantities
                 if any(q in key.lower() for q in ["residual", "error", "energy", "mass"]):
-                    values = [v for v in value if isinstance(v, (int, float))]
+                    values = [
+                        v for v in value
+                        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                    ]
                     if values:
                         analysis["convergence"][key] = {
                             "initial": values[0],
@@ -280,7 +286,7 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
 def flatten_list(data: Any) -> List[float]:
     """Flatten nested list."""
     if not isinstance(data, list):
-        if isinstance(data, (int, float)):
+        if isinstance(data, (int, float)) and not isinstance(data, bool) and math.isfinite(data):
             return [float(data)]
         return []
 

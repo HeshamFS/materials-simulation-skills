@@ -379,37 +379,37 @@ def main():
             }
             print(json.dumps(output, indent=2))
         else:
-            print(f"Bottleneck Analysis")
-            print(f"=" * 60)
-            
+            print("Bottleneck Analysis")
+            print("=" * 60)
+
             if bottlenecks:
-                print(f"\nDetected Bottlenecks:")
+                print("\nDetected Bottlenecks:")
                 for bottleneck in bottlenecks:
                     print(f"  [{bottleneck['severity'].upper()}] {bottleneck['phase']}: "
                           f"{bottleneck['metric']} = {bottleneck['value']:.2f}")
             else:
                 print("\nNo significant bottlenecks detected")
-            
-            print(f"\nRecommendations:")
+
+            print("\nRecommendations:")
             for rec in recommendations:
                 print(f"\n  [{rec['priority'].upper()}] {rec['category'].upper()}")
                 print(f"  Issue: {rec['issue']}")
-                print(f"  Strategies:")
+                print("  Strategies:")
                 for strategy in rec['strategies']:
                     print(f"    - {strategy}")
-    
+
     except (FileNotFoundError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:
             print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except Exception as e:
         if args.json:
             print(json.dumps({'error': f'Unexpected error: {e}'}))
         else:
             print(f"Unexpected error: {e}", file=sys.stderr)
-        sys.exit(3)
+        sys.exit(1)
 
 
 if __name__ == '__main__':

@@ -214,7 +214,8 @@ def compute_interface_area_2d(field, threshold, dx, dy):
                 for a,b in ((0,1),(1,2),(2,0)):
                     va,vb = vals[a],vals[b]
                     pa,pb = pts[a],pts[b]
-                    if va == 0: hits.append(pa)
+                    if va == 0:
+                        hits.append(pa)
                     if (va < 0 < vb) or (vb < 0 < va):
                         t = abs(va)/(abs(va)+abs(vb))
                         hits.append((pa[0]+t*(pb[0]-pa[0]),pa[1]+t*(pb[1]-pa[1])))
@@ -390,7 +391,8 @@ def compute_integral(field, spacing):
         isnode = getattr(spacing,"centering",{}).get(key,"cell") == "node"
         w = np.ones(n)*d
         if isnode:
-            if n < 2: raise ValueError("Nodal quadrature needs two nodes per axis")
+            if n < 2:
+                raise ValueError("Nodal quadrature needs two nodes per axis")
             w[[0,-1]] *= 0.5
             nodal = True
         dims = [1]*arr.ndim
@@ -549,13 +551,16 @@ def main():
         # Get grid spacing
         spacing = get_grid_spacing(data, shape)
         if args.dx is not None:
-            if args.dx <= 0: raise ValueError("Spacing must be positive")
+            if args.dx <= 0:
+                raise ValueError("Spacing must be positive")
             spacing["dx"] = args.dx
         if args.dy is not None:
-            if args.dy <= 0: raise ValueError("Spacing must be positive")
+            if args.dy <= 0:
+                raise ValueError("Spacing must be positive")
             spacing["dy"] = args.dy
         if args.dz is not None:
-            if args.dz <= 0: raise ValueError("Spacing must be positive")
+            if args.dz <= 0:
+                raise ValueError("Spacing must be positive")
             spacing["dz"] = args.dz
 
         # Compute quantity
@@ -640,6 +645,9 @@ def main():
 
             print(f"\nMethod: {result.get('method', 'N/A')}")
 
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [
-    {name = "Materials Simulation Skills Contributors"}
+    {name = "Hesham Salama", email = "info@heshamsalama.dev"}
 ]
 keywords = [
     "materials-science",
@@ -101,7 +101,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["skills"]
+source = ["materials_simulation_skills", "skills"]
 omit = ["tests/*", "*/__pycache__/*"]
 
 [tool.coverage.report]

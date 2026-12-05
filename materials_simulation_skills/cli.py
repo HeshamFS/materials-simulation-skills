@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .eval_runner import run_eval_checks
+from .scientific_explanations import TOOLS as EXPLAIN_TOOLS, explain as explain_tool_output
 from .skill_index import build_index, resolve_bundle
 from .skill_utils import (
     collect_metrics,
@@ -147,6 +148,13 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_explain(args: argparse.Namespace) -> int:
+    payload = json.load(sys.stdin)
+    result = explain_tool_output(args.tool, payload)
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mss", description="Materials Simulation Skills helper CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -199,6 +207,10 @@ def build_parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--force", action="store_true", help="Replace existing destination")
     install_parser.add_argument("--json", action="store_true", help="Emit JSON")
     install_parser.set_defaults(func=_cmd_install)
+
+    explain_parser = sub.add_parser("explain", help="Render deterministic explanation from trusted tool JSON on stdin")
+    explain_parser.add_argument("--tool", choices=EXPLAIN_TOOLS, required=True)
+    explain_parser.set_defaults(func=_cmd_explain)
     return parser
 
 

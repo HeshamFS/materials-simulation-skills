@@ -413,7 +413,7 @@ def main() -> None:
             print()
             stats = results["statistics"]
             if stats["mean"] is not None:
-                print(f"Statistics:")
+                print("Statistics:")
                 print(f"  Min: {stats['min']:.6g}")
                 print(f"  Max: {stats['max']:.6g}")
                 print(f"  Mean: {stats['mean']:.6g}")

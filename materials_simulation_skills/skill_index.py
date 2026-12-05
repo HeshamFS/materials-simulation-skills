@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .skill_utils import (
     _parse_frontmatter,
     find_repo_root,
@@ -136,7 +137,10 @@ def build_index(root: Path | None = None) -> dict[str, Any]:
     # Curated cross-cutting bundles (validated against the tree).
     for name in sorted(CURATED_BUNDLES):
         spec = CURATED_BUNDLES[name]
-        members = [s for s in spec["skills"] if s in by_name]
+        missing = [s for s in spec["skills"] if s not in by_name]
+        if missing:
+            raise ValueError(f"Curated bundle {name!r} references unknown skill(s): {', '.join(missing)}")
+        members = list(spec["skills"])
         bundles.append({
             "name": name,
             "kind": "curated",
@@ -192,7 +196,7 @@ def build_marketplace(index: dict[str, Any]) -> dict[str, Any]:
         "description": "Validated, agent-agnostic Agent Skills for computational "
                        "materials science and numerical simulation.",
         "owner": {"name": "Hesham Salama", "url": f"https://github.com/{REPOSITORY.split('/')[0]}"},
-        "metadata": {"version": "1.0.0"},
+        "metadata": {"version": __version__},
         "plugins": plugins,
     }
 
