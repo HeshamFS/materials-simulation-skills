@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import math
 import os
@@ -48,27 +49,22 @@ def load_json_file(filepath: str) -> Dict[str, Any]:
 def load_csv_file(filepath: str) -> Dict[str, List[Any]]:
     """Load CSV file with size validation."""
     _validate_file_size(filepath)
-    data = {}
-
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    if not lines:
-        return data
-
-    header = lines[0].strip().split(",")
-    for col in header:
-        data[col] = []
-
-    for line in lines[1:]:
-        values = line.strip().split(",")
-        for i, col in enumerate(header):
-            if i < len(values):
+    with open(filepath, "r", newline="") as f:
+        rows = csv.reader(f)
+        header = next(rows, [])
+        data = {col: [] for col in header}
+        for row in rows:
+            if not row:
+                continue
+            for i, col in enumerate(header):
+                if i >= len(row):
+                    # Keep the row index even when the last field is omitted.
+                    data[col].append(None)
+                    continue
                 try:
-                    data[col].append(float(values[i]))
+                    data[col].append(float(row[i]))
                 except ValueError:
-                    data[col].append(values[i])
-
+                    data[col].append(row[i])
     return data
 
 
@@ -86,13 +82,30 @@ def load_time_series(filepath: str) -> Dict[str, Any]:
         raise ValueError(f"Unsupported format: {filepath}")
 
 
+def _numeric_samples(values: List[Any], name: str, *, allow_strings: bool = False) -> List[float]:
+    """Keep every sample aligned with its original row or reject the series."""
+    samples = []
+    for i, value in enumerate(values):
+        message = f"{name}[{i}] must be a finite number"
+        if isinstance(value, bool) or (isinstance(value, str) and not allow_strings):
+            raise ValueError(message)
+        try:
+            sample = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(message) from exc
+        if not math.isfinite(sample):
+            raise ValueError(message)
+        samples.append(sample)
+    return samples
+
+
 def extract_quantity(data: Dict[str, Any], quantity: str) -> Optional[List[float]]:
     """Extract a quantity time series from data."""
     # Try direct access
     if quantity in data:
         values = data[quantity]
         if isinstance(values, list):
-            return [float(v) for v in values if isinstance(v, (int, float))]
+            return _numeric_samples(values, quantity)
 
     # Try nested access (e.g., "results.energy")
     parts = quantity.split(".")
@@ -104,7 +117,7 @@ def extract_quantity(data: Dict[str, Any], quantity: str) -> Optional[List[float
             return None
 
     if isinstance(current, list):
-        return [float(v) for v in current if isinstance(v, (int, float))]
+        return _numeric_samples(current, quantity)
 
     return None
 
@@ -115,7 +128,7 @@ def get_time_axis(data: Dict[str, Any]) -> Optional[List[float]]:
         if key in data:
             values = data[key]
             if isinstance(values, list):
-                return [float(v) for v in values]
+                return _numeric_samples(values, key, allow_strings=True)
     return None
 
 
@@ -498,6 +511,10 @@ def main():
 
         # Get time axis if available
         times = get_time_axis(data)
+        if times is not None and len(times) != len(values):
+            raise ValueError(
+                f"Time axis has {len(times)} samples but '{args.quantity}' has {len(values)}"
+            )
 
         # Compute analysis
         result = {
@@ -586,6 +603,11 @@ def main():
                 print(f"  Final value: {ct['final_value']:.6g}")
                 print(f"  Threshold: {ct['threshold']:.2e}")
 
+    except ValueError as e:
+        if args.json:
+            print(json.dumps({"error": str(e)}))
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
