@@ -254,10 +254,11 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
 
                 # Analyze convergence for common quantities
                 if any(q in key.lower() for q in ["residual", "error", "energy", "mass"]):
-                    values = [
-                        v for v in value
-                        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                    valid = [
+                        isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                        for v in value
                     ]
+                    values = [v for v, ok in zip(value, valid) if ok]
                     if values:
                         analysis["convergence"][key] = {
                             "initial": values[0],
@@ -267,8 +268,14 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
                             "iterations": len(values)
                         }
 
-                        # Check if converged
-                        if len(values) > 10:
+                        if not all(valid):
+                            analysis["convergence"][key]["invalid_samples"] = valid.count(False)
+
+                        # A missing or non-finite recent sample (e.g. a run that
+                        # diverged to NaN) can never count as converged.
+                        if not all(valid[-10:]):
+                            analysis["convergence"][key]["converged"] = False
+                        elif len(values) > 10:
                             recent = values[-10:]
                             mean = sum(recent) / len(recent)
                             var = sum((v - mean) ** 2 for v in recent) / len(recent)

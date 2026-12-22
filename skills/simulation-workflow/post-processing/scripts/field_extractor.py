@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -43,29 +44,29 @@ def load_csv_file(filepath: str) -> Dict[str, Any]:
     _validate_file_size(filepath)
     data = {"_format": "csv", "_fields": [], "_data": {}}
 
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    if not lines:
-        return data
-
-    # Parse header
-    header = lines[0].strip().split(",")
-    data["_fields"] = header
-
-    # Parse data
-    for field in header:
-        data["_data"][field] = []
-
-    for line in lines[1:]:
-        values = line.strip().split(",")
-        for i, field in enumerate(header):
-            if i < len(values):
+    with open(filepath, "r", newline="") as f:
+        rows = csv.reader(f, skipinitialspace=True)
+        header = [col.strip() for col in next(rows, [])]
+        data["_fields"] = header
+        columns = {col: [] for col in header}
+        data["_data"] = columns
+        for row in rows:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            if any(cell.strip() for cell in row[len(header):]):
+                raise ValueError(
+                    f"{filepath}: line {rows.line_num} has {len(row)} cells "
+                    f"but the header has {len(header)}"
+                )
+            for i, col in enumerate(header):
+                if i >= len(row):
+                    # Keep the row index even when the last field is omitted.
+                    columns[col].append(None)
+                    continue
                 try:
-                    data["_data"][field].append(float(values[i]))
+                    columns[col].append(float(row[i]))
                 except ValueError:
-                    data["_data"][field].append(values[i])
-
+                    columns[col].append(row[i])
     return data
 
 

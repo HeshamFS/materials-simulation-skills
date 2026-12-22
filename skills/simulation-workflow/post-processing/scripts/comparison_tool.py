@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import math
 import os
@@ -40,27 +41,27 @@ def load_json_file(filepath: str) -> Dict[str, Any]:
 def load_csv_file(filepath: str) -> Dict[str, List[Any]]:
     """Load CSV file with size validation."""
     _validate_file_size(filepath)
-    data = {}
-
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    if not lines:
-        return data
-
-    header = lines[0].strip().split(",")
-    for col in header:
-        data[col] = []
-
-    for line in lines[1:]:
-        values = line.strip().split(",")
-        for i, col in enumerate(header):
-            if i < len(values):
+    with open(filepath, "r", newline="") as f:
+        rows = csv.reader(f, skipinitialspace=True)
+        header = [col.strip() for col in next(rows, [])]
+        data = {col: [] for col in header}
+        for row in rows:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            if any(cell.strip() for cell in row[len(header):]):
+                raise ValueError(
+                    f"{filepath}: line {rows.line_num} has {len(row)} cells "
+                    f"but the header has {len(header)}"
+                )
+            for i, col in enumerate(header):
+                if i >= len(row):
+                    # Keep the row index even when the last field is omitted.
+                    data[col].append(None)
+                    continue
                 try:
-                    data[col].append(float(values[i]))
+                    data[col].append(float(row[i]))
                 except ValueError:
-                    data[col].append(values[i])
-
+                    data[col].append(row[i])
     return data
 
 
@@ -112,17 +113,30 @@ def extract_values(
     return values, coords
 
 
-def flatten_list(data: Any) -> List[float]:
-    """Flatten nested list."""
+def flatten_list(data: Any) -> List[Any]:
+    """Flatten nested list, keeping invalid samples so positions stay aligned."""
     if not isinstance(data, list):
-        if isinstance(data, (int, float)):
+        if isinstance(data, (int, float)) and not isinstance(data, bool):
             return [float(data)]
-        return []
+        return [data]
 
     result = []
     for item in data:
         result.extend(flatten_list(item))
     return result
+
+
+def require_finite(values: Any, name: str) -> None:
+    """Reject a series with missing or non-finite samples instead of misaligning it."""
+    if not isinstance(values, list):
+        raise ValueError(f"{name} must be a list of numbers")
+    for i, value in enumerate(values):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{name}[{i}] must be a finite number")
 
 
 def interpolate_1d(
@@ -386,8 +400,13 @@ def main():
             print("Error: Could not extract reference values", file=sys.stderr)
             sys.exit(1)
 
+        require_finite(sim_values, "simulation values")
+        require_finite(ref_values, "reference values")
+
         # Interpolate if requested and coordinates available
         if args.interpolate and sim_coords and ref_coords:
+            require_finite(sim_coords, "simulation coordinates")
+            require_finite(ref_coords, "reference coordinates")
             ref_values = interpolate_1d(sim_coords, ref_coords, ref_values)
 
         # Check lengths match
