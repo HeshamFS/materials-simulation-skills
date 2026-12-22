@@ -23,7 +23,7 @@ def _print_json(payload: object) -> None:
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     records = load_skill_records(root)
     payload = [
         {
@@ -94,7 +94,7 @@ def _cmd_metrics(args: argparse.Namespace) -> int:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     cwd = Path.cwd()
-    root = find_repo_root(cwd)
+    root = find_repo_root(cwd, own_checkout_only=True)
     script_args = list(args.script_args)
     if script_args and script_args[0] == "--":
         script_args = script_args[1:]
@@ -102,7 +102,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     index = build_index(root)
     if args.json:
         _print_json(index)
@@ -115,7 +115,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
 
 
 def _cmd_bundles(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     bundles = build_index(root)["bundles"]
     if args.json:
         _print_json(bundles)
@@ -127,7 +127,7 @@ def _cmd_bundles(args: argparse.Namespace) -> int:
 
 def _cmd_install(args: argparse.Namespace) -> int:
     cwd = Path.cwd()
-    root = find_repo_root(cwd)
+    root = find_repo_root(cwd, own_checkout_only=True)
     bundle_skills = resolve_bundle(root, args.bundle) if args.bundle else None
     installed = install_skills(
         root=root,
