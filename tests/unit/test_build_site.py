@@ -3,9 +3,8 @@
 import json
 import shutil
 import subprocess
-import unittest
 from pathlib import Path
-from unittest import mock
+from unittest import TestCase, main, mock, skipUnless
 
 from tests.unit._utils import load_module
 
@@ -13,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
 
 
-class TestBuildSite(unittest.TestCase):
+class TestBuildSite(TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tool = load_module("build_site", "tools/build_site.py")
@@ -49,8 +48,8 @@ class TestBuildSite(unittest.TestCase):
         self.assertEqual(len(set(pictures.values())), len(pictures))
 
 
-@unittest.skipUnless(shutil.which("node"), "needs Node.js")
-class TestLiveCheck(unittest.TestCase):
+@skipUnless(shutil.which("node"), "needs Node.js")
+class TestLiveCheck(TestCase):
     def test_website_verdict_matches_cfl_checker(self):
         cfl = load_module("cfl_checker_site", "skills/core-numerical/numerical-stability/scripts/cfl_checker.py")
         cases = [{"dx": dx, "dt": dt, "v": v} for dx in (0.005, 0.01, 0.02)
@@ -67,4 +66,4 @@ class TestLiveCheck(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()
