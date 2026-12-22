@@ -1,0 +1,110 @@
+{
+  "_help": "Edit this file to control the website. New skills appear on their own. Put a skill name in 'hidden' to keep it off the site. 'blurbs' holds the one-line text for people; without one, the skill's own description is used. A category that is not listed here still shows, with an automatic colour. Pictures are in art.js.",
+  "hidden": [],
+  "categories": [
+    {
+      "id": "core-numerical",
+      "label": "Core numerical",
+      "color": "#164fea"
+    },
+    {
+      "id": "simulation-workflow",
+      "label": "Simulation workflow",
+      "color": "#08776f"
+    },
+    {
+      "id": "ontology",
+      "label": "Ontology",
+      "color": "#7436d6"
+    },
+    {
+      "id": "hpc-deployment",
+      "label": "HPC deployment",
+      "color": "#b84a08"
+    },
+    {
+      "id": "verification-validation",
+      "label": "Verification and validation",
+      "color": "#b01a86"
+    },
+    {
+      "id": "data-management",
+      "label": "Data management",
+      "color": "#44750b"
+    },
+    {
+      "id": "robustness",
+      "label": "Robustness",
+      "color": "#c9251c"
+    },
+    {
+      "id": "meta",
+      "label": "Skill evaluation",
+      "color": "#46566f"
+    }
+  ],
+  "planned": [
+    {
+      "title": "PBS and LSF job scripts",
+      "about": "The same resource request as the SLURM generator, for two more schedulers.",
+      "issue": 4,
+      "note": "PBS is in review in pull request #15"
+    },
+    {
+      "title": "Uncertainty quantification",
+      "about": "Propagate input uncertainty and report mean, variance and sensitivity indices, tested on functions with known answers.",
+      "issue": 5
+    },
+    {
+      "title": "Spectral and multigrid methods",
+      "about": "Convergence rates and factors that can be checked against mathematics.",
+      "issue": 6
+    },
+    {
+      "title": "Benchmark library with exact answers",
+      "about": "More manufactured solutions, with the source terms they need.",
+      "issue": 7
+    },
+    {
+      "title": "DFT input review",
+      "about": "K-points, cutoffs and smearing for VASP and Quantum ESPRESSO.",
+      "issue": 8
+    },
+    {
+      "title": "LAMMPS and MD input review",
+      "about": "Review the input before a run. MD analysis planning already exists.",
+      "issue": 9
+    },
+    {
+      "title": "Interatomic potential selection",
+      "about": "Judge whether a classical or machine-learned potential fits the system and property.",
+      "issue": 10
+    }
+  ],
+  "blurbs": {
+    "convergence-study": "Measure the real order of convergence and the error on your finest mesh.",
+    "differentiation-schemes": "Pick a finite-difference scheme and get its exact stencil coefficients.",
+    "linear-solvers": "Choose a solver and preconditioner for Ax = b, and find out why one stalls.",
+    "mesh-generation": "Size a grid from the physics and check cell quality before you run.",
+    "nonlinear-solvers": "Choose and tune Newton-type solvers, and diagnose slow convergence.",
+    "numerical-integration": "Pick a time integrator, set tolerances and control the step size.",
+    "numerical-stability": "Check whether a time step is stable before the run blows up.",
+    "time-stepping": "Plan the time step, ramp-up, output times and checkpoints.",
+    "fair-simulation-packager": "Package inputs, outputs, units and hashes so others can reproduce the run.",
+    "hpc-runtime-doctor": "Find out why a cluster job failed, stalled or ran slowly.",
+    "slurm-job-script-generator": "Get a correct sbatch script, with conflicting requests flagged.",
+    "skill-evaluator": "Test whether a skill actually helps an agent, on any agent CLI.",
+    "ontology-explorer": "Browse and search the classes and properties in CMSO and ASMO.",
+    "ontology-mapper": "Translate terms and crystal data into standard ontology annotations.",
+    "ontology-validator": "Check annotations for unknown terms, wrong relations and missing fields.",
+    "simulation-failure-triage": "Classify a failed run and get a safe, one-change-at-a-time retry plan.",
+    "md-analysis-planner": "Plan RDF, diffusion and other MD analysis before trusting the trajectory.",
+    "parameter-optimization": "Design experiments, rank parameters and choose an optimizer.",
+    "performance-profiling": "Find the slow phase, measure parallel scaling and estimate memory.",
+    "post-processing": "Extract fields, statistics and convergence from simulation output.",
+    "simulation-orchestrator": "Generate parameter sweeps, track the jobs and collect the results.",
+    "simulation-validator": "Check a simulation before, during and after the run.",
+    "workflow-engine-mapper": "Decide between atomate2, jobflow, AiiDA, pyiron or a plain script.",
+    "benchmark-and-mms-planner": "Plan the benchmarks and manufactured solutions that put a solver to the test."
+  }
+}

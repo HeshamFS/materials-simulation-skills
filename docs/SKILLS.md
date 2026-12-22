@@ -134,7 +134,8 @@ tests/
     integration/             # Subprocess + JSON schema + protocol/index conformance
     fixtures/                # Sample data files for CI smoke tests
 materials_simulation_skills/ # The `mss` helper CLI (list/validate/eval/index/install)
-tools/                       # validate_skills.py, run_skill_evals.py, build_index.py, update_metrics.py
+tools/                       # validate_skills.py, run_skill_evals.py, build_index.py, update_metrics.py, build_site.py
+site/                        # the website; content is generated from the skills on every merge
 docs/                        # PROTOCOL, EVAL_HARNESS, EVALUATION_METHODOLOGY, INSTALL, SECURITY, SKILLS
 .github/workflows/ci.yml     # Cross-platform CI + quality/eval/index gates
 skills_index.json            # Machine-readable catalog (generated)
