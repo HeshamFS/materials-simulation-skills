@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3 - 2026-12-22
+
+### Fixed
+- "electrostatic" or "Germany" no longer change the DAG pattern through the letters "static" and "many".
+
 ## 1.2.2 - 2026-06-24
 
 - Added a `Verification checklist` section (7 checkbox items) requiring concrete artifacts: the full `--json` payload with echoed inputs, the documented engine precedence, branch+sweep DAG composition and restart-checkpoint suffix, the `provenance_requirements`/`restart_strategy` flags, the one-off `migration_triggers` entry, the `storage_layout` scaffold, and a `0` exit code.

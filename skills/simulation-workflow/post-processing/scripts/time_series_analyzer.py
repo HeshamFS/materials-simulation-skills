@@ -189,8 +189,12 @@ def compute_moving_average(values: List[float], window: int) -> List[float]:
 def compute_rate_of_change(
     values: List[float],
     times: Optional[List[float]] = None
-) -> List[float]:
-    """Compute rate of change (derivative) of time series."""
+) -> List[Optional[float]]:
+    """Compute rate of change (derivative) of time series.
+
+    The rate is None where time does not advance (for example rows repeated
+    after a restart): it is undefined there, not zero.
+    """
     if len(values) < 2:
         return []
 
@@ -201,7 +205,7 @@ def compute_rate_of_change(
             if dt > 0:
                 rate = (values[i] - values[i - 1]) / dt
             else:
-                rate = 0.0
+                rate = None
         else:
             rate = values[i] - values[i - 1]
         rates.append(rate)
@@ -326,6 +330,8 @@ def detect_monotonicity(values: List[float]) -> Dict[str, Any]:
 
     total = increasing + decreasing + constant
 
+    if constant == total:
+        return {"monotonic": True, "direction": "constant", "violations": 0}
     if increasing == total - constant:
         return {"monotonic": True, "direction": "increasing", "violations": 0}
     elif decreasing == total - constant:
@@ -418,6 +424,8 @@ def compute_convergence_rate(
     # Classify convergence
     if rate is None:
         conv_type = "unknown"
+    elif rate > 1.01:
+        conv_type = "diverging"
     elif rate > 0.99:
         conv_type = "stalled"
     elif rate > 0.9:
@@ -498,7 +506,7 @@ def main():
         # Load data
         if not os.path.exists(args.input):
             print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         data = load_time_series(args.input)
 
@@ -508,11 +516,11 @@ def main():
             available = list(data.keys())
             print(f"Error: Quantity '{args.quantity}' not found. "
                   f"Available: {available}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         if not values:
             print(f"Error: No numeric data in '{args.quantity}'", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Get time axis if available
         times = get_time_axis(data)
@@ -552,7 +560,13 @@ def main():
 
         if args.include_smoothed:
             result["smoothed_values"] = compute_moving_average(values, args.window)
-            result["rate_of_change"] = compute_rate_of_change(values, times)
+            rates = compute_rate_of_change(values, times)
+            result["rate_of_change"] = rates
+            if None in rates:
+                result["warnings"] = [
+                    f"Time does not advance at {rates.count(None)} step(s); "
+                    "rate_of_change is null there."
+                ]
 
         # Output
         if args.json:
@@ -597,6 +611,8 @@ def main():
                 if ss["reached"]:
                     print(f"  At index: {ss['index']}")
                     print(f"  Value: {ss['value']:.6g}")
+                elif "reason" in ss:
+                    print(f"  {ss['reason']}")
                 else:
                     print(f"  Variation: {ss['relative_variation']:.2e}")
                     print(f"  (need < {ss['tolerance']:.2e})")
@@ -608,7 +624,7 @@ def main():
                 print(f"  Final value: {ct['final_value']:.6g}")
                 print(f"  Threshold: {ct['threshold']:.2e}")
 
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         if args.json:
             print(json.dumps({"error": str(e)}))
         print(f"Error: {e}", file=sys.stderr)

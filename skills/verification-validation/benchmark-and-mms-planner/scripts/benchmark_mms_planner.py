@@ -71,7 +71,12 @@ def plan_vv(
     # strictness consistent across formal orders (a fixed absolute offset is far stricter
     # in relative terms for high-order schemes). See references/vv_patterns.md.
     tolerance_fraction = 0.10 if risk_key == "high" else 0.20
-    accept_observed_order_min = round(max(1.0, expected_order * (1.0 - tolerance_fraction)), 3)
+    accept_observed_order_min = expected_order * (1.0 - tolerance_fraction)
+    if expected_order >= 1.0:
+        # A method that is formally below first order (e.g. upwind at a shock) can
+        # never reach 1, so the floor applies only to orders it can apply to.
+        accept_observed_order_min = max(1.0, accept_observed_order_min)
+    accept_observed_order_min = round(accept_observed_order_min, 3)
     benchmark_cases = MODEL_BENCHMARKS[effective_model]
     warnings: List[str] = []
 

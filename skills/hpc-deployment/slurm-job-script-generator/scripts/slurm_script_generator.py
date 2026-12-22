@@ -12,21 +12,24 @@ import sys
 from typing import Dict, List, Optional, Sequence, Tuple, TypedDict
 
 
-_JOB_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_WALLTIME_RE = re.compile(r"^(?:(?P<days>[0-9]+)-)?(?P<hours>[0-9]{1,3}):(?P<mins>[0-9]{2}):(?P<secs>[0-9]{2})$")
+_JOB_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+_WALLTIME_RE = re.compile(r"^(?:(?P<days>[0-9]+)-)?(?P<hours>[0-9]{1,3}):(?P<mins>[0-9]{2}):(?P<secs>[0-9]{2})\Z")
 # Slurm memory flags (--mem, --mem-per-cpu) accept integer MB by default, or an
 # integer with a suffix in [K|M|G|T]. Keep validation strict to avoid generating
 # scripts that Slurm rejects. (This describes Slurm's format convention; only
 # --mem and --mem-per-cpu are exposed as CLI flags.)
-_MEM_RE = re.compile(r"^[0-9]+(?:[KMGT])?$", re.IGNORECASE)
-_ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_MEM_RE = re.compile(r"^[0-9]+(?:[KMGT])?\Z", re.IGNORECASE)
+_ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 # Safe-character allowlist for SLURM identifier-style fields (partition, account,
 # qos, constraint, reservation). These are emitted unquoted into #SBATCH lines,
 # so we forbid shell metacharacters and whitespace.
-_IDENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:,+-]{0,127}$")
+_IDENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:,+-]{0,127}\Z")
 # Module specs may include a slash for version (e.g. openmpi/4.1). Forbid shell
 # metacharacters that could escape the `module load` directive.
-_MODULE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/+-]{0,127}$")
+_MODULE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/+-]{0,127}\Z")
+
+# Mail recipients: a user name or address, or a comma-separated list of them.
+_MAIL_USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._%+@,-]{0,253}\Z")
 
 # Launcher basenames that already establish an MPI launch context. If the user's
 # run command starts with one of these, the generator must not wrap it in srun.
@@ -73,6 +76,8 @@ def _normalize_walltime(value: str) -> str:
         raise ValueError("time must be non-negative")
     if not (0 <= mins <= 59) or not (0 <= secs <= 59):
         raise ValueError("time minutes/seconds must be in [00,59]")
+    if days == hours == mins == secs == 0:
+        raise ValueError("time must be greater than zero (Slurm reads 0 as unlimited)")
     if days > 0:
         return f"{days}-{hours:02d}:{mins:02d}:{secs:02d}"
     return f"{hours:02d}:{mins:02d}:{secs:02d}"
@@ -103,6 +108,22 @@ def _validate_identifier(flag: str, value: Optional[str]) -> Optional[str]:
             "(no spaces or shell metacharacters)"
         )
     return v
+
+
+def _validate_directive_path(flag: str, value: Optional[str]) -> Optional[str]:
+    """Validate a file pattern that is written into an #SBATCH line.
+
+    A line break would end the directive and turn the rest into a command of the
+    batch script. Paths with spaces are quoted, as sbatch expects.
+    """
+    if value is None:
+        return None
+    v = value.strip()
+    if not v:
+        raise ValueError(f"{flag} must be non-empty when provided")
+    if len(v) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in v) or '"' in v:
+        raise ValueError(f"{flag} must not contain control characters, line breaks or double quotes")
+    return f'"{v}"' if re.search(r"\s", v) else v
 
 
 def _validate_modules(modules: Sequence[str]) -> List[str]:
@@ -171,7 +192,9 @@ def build_resources(
         derived_ntasks = nodes * ntasks_per_node
         ntasks = _validate_positive_int("ntasks", derived_ntasks, _MAX_NTASKS)
     else:
-        ntasks = _validate_positive_int("ntasks", ntasks or 1, _MAX_NTASKS)
+        ntasks = _validate_positive_int(
+            "ntasks", 1 if ntasks is None else ntasks, _MAX_NTASKS
+        )
 
     mem = _validate_mem_spec("--mem", mem)
     mem_per_cpu = _validate_mem_spec("--mem-per-cpu", mem_per_cpu)
@@ -184,6 +207,8 @@ def build_resources(
         )
         if gpu_type is not None:
             gpu_type = _validate_identifier("gpu-type", gpu_type)
+    elif gpu_type is not None:
+        raise ValueError("--gpu-type needs --gpus-per-node; without it no GPU is requested")
 
     return {
         "nodes": nodes,
@@ -234,6 +259,13 @@ def generate_sbatch_script(
     constraint = _validate_identifier("--constraint", constraint)
     reservation = _validate_identifier("--reservation", reservation)
     modules = _validate_modules(modules)
+    output = _validate_directive_path("--output", output)
+    error = _validate_directive_path("--error", error)
+    mail_type = _validate_identifier("--mail-type", mail_type)
+    if mail_user is not None:
+        mail_user = mail_user.strip()
+        if not _MAIL_USER_RE.match(mail_user):
+            raise ValueError("--mail-user must be a user name or email address (comma-separated for several)")
 
     if launcher not in ("srun", "none"):
         raise ValueError("launcher must be one of: srun, none")
@@ -276,8 +308,9 @@ def generate_sbatch_script(
 
     if mail_user:
         directives.append(f"#SBATCH --mail-user={mail_user}")
-        if mail_type:
-            directives.append(f"#SBATCH --mail-type={mail_type}")
+    if mail_type:
+        # Without --mail-user Slurm notifies the submitting user
+        directives.append(f"#SBATCH --mail-type={mail_type}")
 
     if constraint:
         directives.append(f"#SBATCH --constraint={constraint}")
@@ -299,12 +332,18 @@ def generate_sbatch_script(
         )
         derived["cores_per_node"] = cores_per_node
         if resources["ntasks_per_node"] is not None:
-            per_node = resources["ntasks_per_node"] * resources["cpus_per_task"]
-            derived["cpus_per_node_requested"] = per_node
-            if per_node > cores_per_node:
-                warnings.append(
-                    f"Oversubscription risk: ntasks-per-node*cpus-per-task={per_node} > cores-per-node={cores_per_node}"
-                )
+            tasks_on_node = resources["ntasks_per_node"]
+            label = "ntasks-per-node*cpus-per-task"
+        else:
+            # With --ntasks alone the busiest node gets at least this many ranks
+            tasks_on_node = -(-resources["ntasks"] // resources["nodes"])
+            label = "ceil(ntasks/nodes)*cpus-per-task"
+        per_node = tasks_on_node * resources["cpus_per_task"]
+        derived["cpus_per_node_requested"] = per_node
+        if per_node > cores_per_node:
+            warnings.append(
+                f"Oversubscription risk: {label}={per_node} > cores-per-node={cores_per_node}"
+            )
 
     # GPU layout sanity check: when GPUs are requested, derive the rank-to-GPU
     # mapping and warn if ranks do not divide evenly across the allocated GPUs.
@@ -543,8 +582,9 @@ def _write_text(path: str, text: str) -> None:
 
 def main() -> None:
     args = parse_args()
-    # argparse includes the `--` separator only as an option terminator, not in the remainder
-    command = [c for c in args.command if c != "--"]
+    # Drop the leading `--` that separates our options from the command. A later
+    # `--` belongs to the user's own command line and must stay.
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
 
     try:
         resources = build_resources(

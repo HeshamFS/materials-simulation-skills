@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- `stencil_generator.py`: with `--offsets`, `accuracy` and `scheme` are computed from the points (exact rational arithmetic) instead of echoing the requested values; a `notes` entry says when they differ.
+- `scheme_selector.py`: even derivatives (diffusion, biharmonic) are no longer given upwind schemes.
+- `truncation_error.py`: exit 2 instead of a traceback on overflow.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added

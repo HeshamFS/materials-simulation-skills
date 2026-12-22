@@ -13,7 +13,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -222,6 +222,7 @@ Do not declare a scheme/time step "stable" until each applicable item below is s
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Fail cleanly on values outside the floating-point range.
 - **v1.2.3** (2026-10-19): Use a combined explicit stability budget, reject nonfinite inputs, and serialize undefined diagnostics explicitly.
 
 - **v1.2.2** (2026-06-24): Added a "Verification checklist" (7 evidence-based items tied to the four scripts' JSON outputs) and a "Common pitfalls & rationalizations" table (6 rows) to make stability verdicts reproducible and guard against false-confidence shortcuts

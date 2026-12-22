@@ -49,7 +49,7 @@ from typing import Any
 from .skill_utils import find_repo_root, iter_skill_dirs
 
 
-class CheckError(Exception):
+class CheckError(RuntimeError):
     """Raised for a malformed script_checks definition."""
 
 

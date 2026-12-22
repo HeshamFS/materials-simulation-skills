@@ -49,7 +49,7 @@ npx skills add HeshamFS/materials-simulation-skills
 **Pinned to a release**
 
 ```bash
-gh skill install HeshamFS/materials-simulation-skills --pin v1.0.0
+gh skill install HeshamFS/materials-simulation-skills --pin v1.1.0
 ```
 
 **As a Claude Code plugin**
@@ -172,7 +172,7 @@ If you use Materials Simulation Skills in research or teaching, please cite it (
 @software{salama2026materials_simulation_skills,
   author  = {Salama, Hesham},
   title   = {Materials Simulation Skills},
-  version = {1.0.0},
+  version = {1.1.0},
   year    = {2026},
   url     = {https://github.com/HeshamFS/materials-simulation-skills},
   license = {Apache-2.0}

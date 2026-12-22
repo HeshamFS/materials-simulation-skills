@@ -15,7 +15,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -245,6 +245,7 @@ Do not trust a solve until each of these is satisfied with a recorded value, not
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Support rectangular matrices and separate divergence from stagnation.
 - **v1.2.3** (2026-10-19): Compute Euclidean residual norms without avoidable squaring overflow or underflow.
 
 - **v1.2.0** (2026-06-23): Fixed asymptotic stagnation detection, dense-feasibility solver gating, saddle-point/small-dense direct-solver routing, equilibrating two-sided scaling, CG iteration-bound table, and doc/eval consistency

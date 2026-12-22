@@ -14,7 +14,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -78,7 +78,7 @@ Need ramping for startup?
 | Script | Key Outputs |
 |--------|-------------|
 | `scripts/timestep_planner.py` | `dt_limit`, `dt_recommended`, `ramp_schedule`, `notes` |
-| `scripts/output_schedule.py` | `output_times`, `interval`, `count` |
+| `scripts/output_schedule.py` | `output_times`, `interval`, `count`, `truncated`, `warnings` |
 | `scripts/checkpoint_planner.py` | `checkpoint_interval`, `checkpoints`, `overhead_fraction`, `warnings` |
 
 `output_schedule.py` `count` is endpoint-inclusive: it includes both `t_start` and `t_end`, so `count = number_of_intervals + 1` (e.g. `t=0..5` at `0.05` spacing yields 101 frames for 100 intervals).
@@ -207,6 +207,7 @@ python3 scripts/checkpoint_planner.py --run-time 36000 --checkpoint-cost 120 --m
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Make the output schedule independent of the time unit and report truncation.
 - **v1.2.3** (2026-10-19): Reject minimum timesteps that violate the specified stability limit and safety factor.
 
 - **v1.2.2** (2026-06-24): Added Verification checklist and Common pitfalls & rationalizations sections grounded in the three planning scripts' actual outputs

@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `adaptive_step_controller.py`: after a rejection the elementary controller is used and the factor is capped at 1. The PI history term could enlarge the step.
+- `splitting_error_estimator.py`: local errors of the substeps add up, so the count follows from the global order p. Before, the target was missed by a factor of up to `substeps`.
+- `integrator_selector.py`: stiff problems no longer get explicit DOP853 or low-storage RK as alternatives.
+
 ## [1.2.3] - 2026-10-19
 
 ### Fixed

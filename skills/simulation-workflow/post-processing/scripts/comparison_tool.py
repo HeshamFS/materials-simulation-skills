@@ -75,6 +75,30 @@ def load_data(filepath: str) -> Dict[str, Any]:
         raise ValueError(f"Unsupported file format: {filepath}")
 
 
+COORDINATE_KEYS = ("x", "coordinates", "distance", "time", "t")
+
+
+def lookup_field(data: Dict[str, Any], field: str) -> Optional[Any]:
+    """Find a named field at the top level or in the nested "fields" layout."""
+    if field in data:
+        value = data[field]
+    elif isinstance(data.get("fields"), dict) and field in data["fields"]:
+        value = data["fields"][field]
+    else:
+        return None
+    if isinstance(value, dict) and "values" in value:
+        return value["values"]
+    return value
+
+
+def available_fields(data: Dict[str, Any]) -> List[str]:
+    """Names that --field could select."""
+    names = [k for k, v in data.items() if isinstance(v, list)]
+    if isinstance(data.get("fields"), dict):
+        names.extend(data["fields"])
+    return sorted(names)
+
+
 def extract_values(
     data: Dict[str, Any],
     field: Optional[str] = None
@@ -84,8 +108,8 @@ def extract_values(
     coords = None
 
     # Try to find values
-    if field and field in data:
-        values = data[field]
+    if field and lookup_field(data, field) is not None:
+        values = lookup_field(data, field)
     elif "values" in data:
         values = data["values"]
     elif "y" in data:
@@ -101,8 +125,8 @@ def extract_values(
 
     # Try to find coordinates
     if coords is None:
-        for key in ["x", "coordinates", "distance", "time", "t"]:
-            if key in data:
+        for key in COORDINATE_KEYS:
+            if key in data and key != field:
                 coords = data[key]
                 break
 
@@ -170,6 +194,46 @@ def interpolate_1d(
             y_new.append(y_old[lo] * (1 - t) + y_old[hi] * t)
 
     return y_new
+
+
+def interpolate_reference(
+    sim_coords: List[float],
+    sim_values: List[float],
+    ref_coords: List[float],
+    ref_values: List[float],
+) -> Tuple[List[float], List[float], int]:
+    """Interpolate the reference onto the simulation points inside its range.
+
+    Returns (simulation values kept, interpolated reference values, number of
+    simulation points outside the reference range). Points outside are left out:
+    the reference has no data there, and holding its end value constant would
+    invent an error (or hide one).
+    """
+    if len(sim_coords) != len(sim_values):
+        raise ValueError(
+            f"simulation has {len(sim_coords)} coordinates but {len(sim_values)} values"
+        )
+    if len(ref_coords) != len(ref_values):
+        raise ValueError(
+            f"reference has {len(ref_coords)} coordinates but {len(ref_values)} values"
+        )
+    if len(ref_coords) < 2:
+        raise ValueError("interpolation needs at least 2 reference points")
+    pairs = sorted(zip(ref_coords, ref_values))
+    xs = [p[0] for p in pairs]
+    ys = [p[1] for p in pairs]
+    if any(b == a for a, b in zip(xs, xs[1:])):
+        raise ValueError("reference coordinates must be distinct for interpolation")
+
+    slack = 1e-9 * (xs[-1] - xs[0])
+    inside = [xs[0] - slack <= x <= xs[-1] + slack for x in sim_coords]
+    if not any(inside):
+        raise ValueError(
+            "simulation and reference coordinates do not overlap; nothing to compare"
+        )
+    kept_x = [x for x, ok in zip(sim_coords, inside) if ok]
+    kept_y = [y for y, ok in zip(sim_values, inside) if ok]
+    return kept_y, interpolate_1d(kept_x, xs, ys), inside.count(False)
 
 
 def compute_l1_error(sim: List[float], ref: List[float]) -> float:
@@ -378,7 +442,7 @@ def main():
         if not os.path.exists(args.simulation):
             print(f"Error: Simulation file not found: {args.simulation}",
                   file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         if not os.path.exists(args.reference):
             print(f"Error: Reference file not found: {args.reference}",
@@ -388,37 +452,80 @@ def main():
         sim_data = load_data(args.simulation)
         ref_data = load_data(args.reference)
 
+        # A misspelled field must not silently compare some other column.
+        if args.field and lookup_field(sim_data, args.field) is None:
+            print(
+                f"Error: Field '{args.field}' not found in {args.simulation}. "
+                f"Available: {', '.join(available_fields(sim_data)) or 'none'}",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        warnings: List[str] = []
+
         # Extract values
         sim_values, sim_coords = extract_values(sim_data, args.field)
         ref_values, ref_coords = extract_values(ref_data, args.field)
 
         if sim_values is None:
             print("Error: Could not extract simulation values", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         if ref_values is None:
-            print("Error: Could not extract reference values", file=sys.stderr)
-            sys.exit(1)
+            print(
+                "Error: Could not extract reference values. Available: "
+                f"{', '.join(available_fields(ref_data)) or 'none'}",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+
+        if args.field and lookup_field(ref_data, args.field) is None:
+            used = "values" if "values" in ref_data else "y"
+            warnings.append(
+                f"Field '{args.field}' is not in the reference file; "
+                f"compared with its '{used}' series."
+            )
 
         require_finite(sim_values, "simulation values")
         require_finite(ref_values, "reference values")
 
         # Interpolate if requested and coordinates available
-        if args.interpolate and sim_coords and ref_coords:
+        interpolated = bool(args.interpolate and sim_coords and ref_coords)
+        if interpolated:
             require_finite(sim_coords, "simulation coordinates")
             require_finite(ref_coords, "reference coordinates")
-            ref_values = interpolate_1d(sim_coords, ref_coords, ref_values)
+            sim_values, ref_values, outside = interpolate_reference(
+                sim_coords, sim_values, ref_coords, ref_values
+            )
+            if outside:
+                warnings.append(
+                    f"{outside} simulation point(s) lie outside the reference "
+                    "coordinate range and were left out of the comparison."
+                )
+        elif args.interpolate:
+            message = (
+                "--interpolate needs coordinates "
+                f"({', '.join(COORDINATE_KEYS)}) in both files"
+            )
+            if len(sim_values) != len(ref_values):
+                raise ValueError(message)
+            warnings.append(message + "; values were compared point by point.")
 
         # Check lengths match
         if len(sim_values) != len(ref_values):
-            if not args.interpolate:
-                print(f"Warning: Length mismatch ({len(sim_values)} vs {len(ref_values)}). "
-                      "Consider using --interpolate", file=sys.stderr)
+            warnings.append(
+                f"Length mismatch ({len(sim_values)} vs {len(ref_values)}): only the "
+                "first points up to the shorter length were compared. "
+                "Consider using --interpolate"
+            )
+            min_len = min(len(sim_values), len(ref_values))
+            sim_values = sim_values[:min_len]
+            ref_values = ref_values[:min_len]
 
-                # Truncate to shorter length
-                min_len = min(len(sim_values), len(ref_values))
-                sim_values = sim_values[:min_len]
-                ref_values = ref_values[:min_len]
+        if not sim_values:
+            raise ValueError("no points to compare")
+
+        for warning in warnings:
+            print(f"Warning: {warning}", file=sys.stderr)
 
         # Determine metrics to compute
         if args.all_metrics:
@@ -435,7 +542,8 @@ def main():
             "reference_file": args.reference,
             "simulation_points": len(sim_values),
             "reference_points": len(ref_values),
-            "interpolated": args.interpolate and sim_coords is not None,
+            "interpolated": interpolated,
+            "warnings": warnings,
             "metrics": comparison_results
         }
 
@@ -460,7 +568,7 @@ def main():
             print(f"Simulation: {args.simulation}")
             print(f"Reference: {args.reference}")
             print(f"Points compared: {len(sim_values)}")
-            if args.interpolate:
+            if interpolated:
                 print("(Reference interpolated to simulation coordinates)")
             print()
 
@@ -484,7 +592,7 @@ def main():
                 else:
                     print(f"  {metric}: Error - {data.get('error', 'unknown')}")
 
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+    except (OSError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
     except Exception as e:

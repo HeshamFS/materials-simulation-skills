@@ -17,7 +17,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   standards:
     - "W3C OWL 2 Web Ontology Language; RDF Schema (RDFS) and XSD datatypes"
     - "W3C SKOS Simple Knowledge Organization System (skos:definition / preferred labels)"
@@ -256,6 +256,7 @@ Before presenting any class, property, or relationship as fact, confirm and reco
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-22 | 1.2.3 | Read restrictions, OBO definitions, union domains and labels from OWL files. |
 | 2026-06-24 | 1.2.2 | Added a Verification checklist (evidence-based, tied to canonical-label resolution, recorded domain/range, union domains, search relevance, registry keys, and summary provenance) and a Common pitfalls & rationalizations table. |
 | 2026-06-23 | 1.2.0 | Fixed property_lookup `--class` to resolve canonical labels (spaceless names like `UnitCell` now match), made class/property domain matching consistent across tools, enforced documented security controls (safe-character pattern, length caps, search-result caps, HTTPS-only URLs), corrected union-domain doc example and eval assertions, scoped description to CMSO/ASMO. |
 | 2026-02-25 | 1.0 | Initial release with CMSO support |

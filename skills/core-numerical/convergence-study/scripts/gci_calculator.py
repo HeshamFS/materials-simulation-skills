@@ -177,6 +177,9 @@ def main():
     except ValueError as exc:
         print("Error: %s" % exc, file=sys.stderr)
         sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
+        sys.exit(2)
 
     if args.json:
         print(json.dumps(result, indent=2))

@@ -24,8 +24,8 @@ reports `accept_observed_order_min` as a screening threshold. This is computed a
 A relative band keeps the strictness consistent across formal orders (a fixed absolute
 offset such as `expected_order - 0.5` is far stricter in relative terms for high-order
 schemes, e.g. 25% of a 2nd-order scheme but only 10% of a 5th-order scheme). The floor at
-`1.0` prevents the threshold from dropping below first-order convergence (or going
-negative). This is an engineering screening heuristic, not a certified bound: observed
+`1.0` prevents the threshold from dropping below first-order convergence. It does not
+apply when the expected order itself is below 1 (e.g. at shocks). This is an engineering screening heuristic, not a certified bound: observed
 order below the threshold is a flag to investigate (mesh not asymptotic, boundary/source
 errors, limiter activation), not an automatic failure. For rigorous order verification use
 a Richardson/GCI study with at least three systematically refined meshes.

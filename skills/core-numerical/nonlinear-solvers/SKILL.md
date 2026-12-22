@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -66,9 +66,9 @@ Is Jacobian available and cheap?
 │   ├── Small (n < 1000) → Newton (full)
 │   └── Large (n ≥ 1000) → Newton-Krylov
 └── NO → Is objective smooth?
-    ├── YES → Memory limited?
-    │   ├── YES → L-BFGS or Broyden
-    │   └── NO → BFGS
+    ├── YES → Symmetric system (minimization, or gradient of an energy)?
+    │   ├── YES → BFGS (small) or L-BFGS (large / memory limited)
+    │   └── NO → Broyden (small) or Jacobian-free Newton-Krylov (large)
     └── NO → Anderson acceleration or Picard
 ```
 
@@ -268,6 +268,7 @@ Do not trust a "solved" claim until these concrete artifacts are recorded:
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Stop recommending BFGS for general root finding and remove the trust-radius cap.
 - **v1.2.3** (2026-10-19): Use scale-relative rank diagnostics and correct infinity-norm handling.
 
 - **v1.2.2** (2026-06-24): Added a "Verification checklist" (evidence tied to each script's JSON outputs — convergence type/rate, residual patterns, Jacobian condition/finite-diff error, rank, trust-region step ratio, and solver/globalization agreement) and a "Common pitfalls & rationalizations" table covering constant-ratio-vs-superlinear, run-completion-vs-convergence, too-few-iterations, unverified analytic Jacobians, divergence handling, trust-region acceptance, and large/expensive-Jacobian routing

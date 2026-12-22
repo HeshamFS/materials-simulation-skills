@@ -15,7 +15,9 @@ from typing import Dict, List
 MAX_FILE_SIZE = 500 * 1024 * 1024
 MAX_ENTRIES = 1000
 MAX_FIELD_LEN = 4096
-SAFE_FIELD = re.compile(r"^[A-Za-z0-9_.:/@+-]+$")
+SAFE_FIELD = re.compile(r"^[A-Za-z0-9_.:/@+-]+\Z")
+# Unit expressions such as m^2/s, W/(m*K), J m^-3, kg·m⁻³, °C, Å or %.
+SAFE_UNIT = re.compile(r"^[\w.:/@+\-^*()%°·⋅⁻⁺ ]+\Z")
 
 
 def _split_csv(value: str, name: str = "list") -> List[str]:
@@ -40,7 +42,7 @@ def parse_units(value: str) -> Dict[str, str]:
         if "=" not in item:
             raise ValueError("units must use key=value entries")
         key, unit = [part.strip() for part in item.split("=", 1)]
-        if not SAFE_FIELD.match(key) or not SAFE_FIELD.match(unit):
+        if not SAFE_FIELD.match(key) or not SAFE_UNIT.match(unit):
             raise ValueError("unit keys and values must use safe field characters")
         units[key] = unit
     return units
@@ -82,6 +84,8 @@ def build_manifest(
     _reject_control(engine, "engine")
     if structure_id:
         _reject_control(structure_id, "structure_id")
+    if engine_version:
+        _reject_control(engine_version, "engine_version")
 
     input_records = [file_record(path) for path in inputs]
     output_records = [file_record(path) for path in outputs]

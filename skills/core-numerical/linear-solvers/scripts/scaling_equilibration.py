@@ -60,7 +60,9 @@ def compute_scaling(
     # Row scaling: D_r = 1 / max_j |A_ij| (guard zero rows).
     row_scale_arr = np.array([1.0 / v if v > 0 else 1.0 for v in row_max])
 
-    is_symmetric = bool(np.allclose(matrix, matrix.T, atol=symmetry_tol, rtol=0.0))
+    # A rectangular matrix is never symmetric (and cannot be compared with its
+    # transpose element by element).
+    is_symmetric = m == n and bool(np.allclose(matrix, matrix.T, atol=symmetry_tol, rtol=0.0))
 
     symmetric_scale = None
     if symmetric:
@@ -139,14 +141,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if not os.path.exists(args.matrix):
+    if not os.path.isfile(args.matrix):
         print(f"Matrix not found: {args.matrix}", file=sys.stderr)
         sys.exit(2)
 
     try:
         matrix = load_matrix(args.matrix, args.delimiter)
         results = compute_scaling(matrix, args.symmetry_tol, args.symmetric)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(2)
 

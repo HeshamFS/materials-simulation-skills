@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `sparsity_stats.py`, `scaling_equilibration.py`: rectangular matrices no longer fail; they are reported as not symmetric.
+- `convergence_diagnostics.py`: a growing residual is reported as `diverging`, not as stagnation.
+- A directory passed as `--matrix` exits 2 instead of raising a traceback.
+
 ## [1.2.3] - 2026-10-19
 
 ### Fixed

@@ -31,10 +31,30 @@ class SkillRecord:
     depends_on: tuple[str, ...] = ()
 
 
-def find_repo_root(start: Path | None = None) -> Path:
-    """Find a repository or installed package root containing the skills directory."""
+_PROJECT_NAME_RE = re.compile(r"^name\s*=\s*[\"']materials-simulation-skills[\"']", re.M)
+
+
+def _is_this_project(candidate: Path) -> bool:
+    """True if the directory is a checkout of materials-simulation-skills itself."""
+    try:
+        text = (candidate / "pyproject.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(_PROJECT_NAME_RE.search(text))
+
+
+def find_repo_root(start: Path | None = None, own_checkout_only: bool = False) -> Path:
+    """Find a repository or installed package root containing the skills directory.
+
+    With ``own_checkout_only`` the search around ``start`` accepts only a checkout
+    of this project. ``mss list/run/install`` use it so that running them inside
+    some other project that happens to have a ``skills/`` folder still serves the
+    bundled skills.
+    """
     start = (start or Path.cwd()).resolve()
     candidates = [start, *start.parents]
+    if own_checkout_only:
+        candidates = [c for c in candidates if _is_this_project(c)]
     package_dir = Path(__file__).resolve().parent
     package_root = package_dir.parent
     candidates.extend([package_dir / "_bundled", package_root, *package_root.parents])
@@ -464,17 +484,25 @@ def install_skills(
         requested = [find_skill(root, skill_name or "")]
     explicit_names = {r.name for r in requested}
     records = resolve_skill_dependencies(root, requested)
-    installed: list[Path] = []
-    target_root.mkdir(parents=True, exist_ok=True)
+    # Check everything first, so a conflict does not leave a half-finished install
     for record in records:
         if not MAX_INSTALL_SKILL_NAME.match(record.name):
             raise ValueError(f"Unsafe skill name: {record.name}")
         target = target_root / record.name
+        source = record.path.resolve()
+        if source == target.resolve() or source in target.resolve().parents or target.resolve() in source.parents:
+            # --force would delete the source before copying it
+            raise ValueError(f"Destination overlaps the skill source: {target}")
+        if target.exists() and not force and record.name in explicit_names:
+            raise FileExistsError(f"Destination already exists: {target}")
+
+    installed: list[Path] = []
+    target_root.mkdir(parents=True, exist_ok=True)
+    for record in records:
+        target = target_root / record.name
         if target.exists():
             if not force:
-                if record.name not in explicit_names:
-                    continue
-                raise FileExistsError(f"Destination already exists: {target}")
+                continue
             shutil.rmtree(target)
         shutil.copytree(record.path, target, ignore=_INSTALL_IGNORE)
         installed.append(target)

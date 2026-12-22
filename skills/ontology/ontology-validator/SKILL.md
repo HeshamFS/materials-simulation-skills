@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -216,5 +216,6 @@ python3 skills/ontology/ontology-validator/scripts/relationship_checker.py \
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-22 | 1.2.3 | Unknown or missing classes are no longer reported as valid. |
 | 2026-06-23 | 1.2.0 | Subclass-aware domain matching (fixes substring false positives/negatives), nearest-match suggestions on unknown class/property, input size/length caps, eval and doc corrections |
 | 2026-02-25 | 1.0 | Initial release with CMSO validation support |

@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -239,6 +239,7 @@ python3 scripts/splitting_error_estimator.py --dt 1e-4 --scheme strang --commuta
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Never enlarge a rejected step and size splitting substeps by accumulated error.
 - **v1.2.3** (2026-10-19): Compute Euclidean error norms without avoidable squaring overflow or underflow.
 
 - **v1.2.2** (2026-06-24): Added Verification checklist and Common pitfalls & rationalizations sections grounding step acceptance, PI controller usage, integrator selection, and splitting-error checks in the scripts' actual outputs

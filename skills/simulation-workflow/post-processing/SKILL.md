@@ -17,7 +17,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.1.5"
+  version: "1.1.6"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -467,6 +467,7 @@ For detailed information, see:
 
 ## Version History
 
+- **v1.1.6** (2026-12-22): Fix silent field fallbacks, false convergence and grid-dependent results.
 - **v1.1.5** (2026-12-22): Prevent false convergence and shifted samples from missing values, NaN, or quoted CSV columns.
 - **v1.1.4** (2026-10-19): Use consistent nodal/cell quadrature, Euclidean contour lengths, standardized moments, and finite-input checks.
 

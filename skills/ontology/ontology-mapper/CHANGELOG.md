@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `sample_annotator.py`: `"Cubic"`, `"3.6"` and `"225"` are accepted; unusable values exit 2 instead of a traceback.
+- `sample_annotator.py`: "polymer" is no longer classified as `Polycrystal`; all element names are known; unknown elements produce a warning annotation.
+- `concept_mapper.py`: blank terms are rejected (they matched every class).
+
 ## [1.2.3] - 2026-10-19
 
 ### Added

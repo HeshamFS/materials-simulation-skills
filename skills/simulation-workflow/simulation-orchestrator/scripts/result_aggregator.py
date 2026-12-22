@@ -25,6 +25,7 @@ Output (JSON):
 """
 
 import argparse
+import csv
 import json
 import math
 import statistics as _statistics
@@ -44,16 +45,31 @@ def load_campaign(config_dir: str) -> Dict[str, Any]:
     campaign_path = os.path.join(config_dir, "campaign.json")
     if not os.path.exists(campaign_path):
         raise ValueError(f"Campaign not found: {campaign_path}")
-    with open(campaign_path, "r") as f:
-        return json.load(f)
+    with open(campaign_path, "r", encoding="utf-8") as f:
+        campaign = json.load(f)
+    if not isinstance(campaign, dict) or not isinstance(campaign.get("jobs"), list):
+        raise ValueError(f"Campaign file must be an object with a 'jobs' list: {campaign_path}")
+    return campaign
 
 
 def load_config(config_path: str) -> Dict[str, Any]:
     """Load a configuration file."""
     if not os.path.exists(config_path):
         return {}
-    with open(config_path, "r") as f:
-        return json.load(f)
+    with open(config_path, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    return config if isinstance(config, dict) else {}
+
+
+def derived_result_name(config_file: str) -> Optional[str]:
+    """Result name that mirrors a config name: config_0001.json -> result_0001.json.
+
+    Returns None when the config does not follow that convention. Otherwise the
+    config file itself would be taken for the job's result.
+    """
+    head, tail = os.path.split(config_file)
+    renamed = tail.replace("config_", "result_")
+    return os.path.join(head, renamed) if renamed != tail else None
 
 
 def find_result_file(job: Dict[str, Any], config_dir: str) -> Optional[str]:
@@ -71,11 +87,12 @@ def find_result_file(job: Dict[str, Any], config_dir: str) -> Optional[str]:
 
     # Try common result file patterns
     patterns = [
+        # The file job_tracker.py accepted for this job comes first.
+        job.get("output_file") or "",
         f"result_{job_id}.json",
         f"{job_id}_result.json",
-        config_file.replace("config_", "result_"),
+        derived_result_name(config_file),
         f"output_{job_id}.json",
-        job.get("output_file", ""),
     ]
 
     for pattern in patterns:
@@ -248,10 +265,12 @@ def aggregate_results(
     Returns:
         Dictionary with summary, statistics, best_run, failed_runs
     """
+    _validate_metric_name(metric)
     campaign = load_campaign(config_dir)
 
     results_data = []
     failed_runs = []
+    missing_metric_runs = []
     completed_count = 0
 
     for job in campaign["jobs"]:
@@ -278,7 +297,12 @@ def aggregate_results(
                     "params": config,
                 })
                 completed_count += 1
-        except (json.JSONDecodeError, IOError):
+            else:
+                # The run produced a result, but not this metric (absent, not a
+                # number, or NaN/Inf). Say so instead of dropping the job.
+                missing_metric_runs.append(job_id)
+        except (OSError, ValueError):
+            # Unreadable, corrupt, oversized or non-object result file
             failed_runs.append(job_id)
 
     # Compute statistics
@@ -306,6 +330,7 @@ def aggregate_results(
             "total_jobs": len(campaign["jobs"]),
             "completed": completed_count,
             "failed": len(failed_runs),
+            "missing_metric": len(missing_metric_runs),
             "metric": metric,
             "minimize": minimize,
         },
@@ -313,8 +338,22 @@ def aggregate_results(
         "best_run": best_run,
         "worst_run": worst_run,
         "failed_runs": failed_runs,
+        "missing_metric_runs": missing_metric_runs,
         "all_results": results_data,
     }
+
+
+def flatten_params(params: Dict[str, Any], prefix: str = "") -> Dict[str, Any]:
+    """Flatten nested parameters to dot notation, one table column per value."""
+    flat: Dict[str, Any] = {}
+    for key, value in params.items():
+        if isinstance(value, dict) and value:
+            flat.update(flatten_params(value, f"{prefix}{key}."))
+        elif isinstance(value, (dict, list)):
+            flat[f"{prefix}{key}"] = json.dumps(value)
+        else:
+            flat[f"{prefix}{key}"] = value
+    return flat
 
 
 def export_table(results: Dict[str, Any], output_path: str) -> None:
@@ -329,23 +368,15 @@ def export_table(results: Dict[str, Any], output_path: str) -> None:
         return
 
     # Get all parameter keys
-    param_keys = set()
-    for r in all_results:
-        param_keys.update(r.get("params", {}).keys())
-    param_keys = sorted(param_keys)
+    rows = [(r["job_id"], r["value"], flatten_params(r.get("params", {}))) for r in all_results]
+    param_keys = sorted({key for _, _, params in rows for key in params})
 
-    # Write CSV
-    with open(output_path, "w") as f:
-        # Header
-        header = ["job_id", "value"] + param_keys
-        f.write(",".join(header) + "\n")
-
-        # Rows
-        for r in all_results:
-            row = [r["job_id"], str(r["value"])]
-            for key in param_keys:
-                row.append(str(r.get("params", {}).get(key, "")))
-            f.write(",".join(row) + "\n")
+    # The csv module quotes values that contain commas, quotes or newlines
+    with open(output_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["job_id", "value"] + param_keys)
+        for job_id, value, params in rows:
+            writer.writerow([job_id, value] + [params.get(key, "") for key in param_keys])
 
 
 def parse_args() -> argparse.Namespace:
@@ -393,6 +424,8 @@ def main() -> None:
 
         if args.export_csv:
             export_table(results, args.export_csv)
+            if not results["all_results"]:
+                print("Warning: no results with this metric; CSV not written", file=sys.stderr)
 
         if args.json:
             # Simplified output (exclude all_results for brevity)
@@ -404,12 +437,15 @@ def main() -> None:
                 },
                 "best_run": results["best_run"],
                 "failed_runs": results["failed_runs"],
+                "missing_metric_runs": results["missing_metric_runs"],
             }
             print(json.dumps(output, indent=2))
         else:
             print(f"Metric: {args.metric}")
             print(f"Completed: {results['summary']['completed']} / {results['summary']['total_jobs']}")
             print(f"Failed: {results['summary']['failed']}")
+            if results["missing_metric_runs"]:
+                print(f"Result without this metric: {', '.join(results['missing_metric_runs'])}")
             print()
             stats = results["statistics"]
             if stats["mean"] is not None:
@@ -423,7 +459,7 @@ def main() -> None:
                 print()
                 print(f"Best run: {results['best_run']['job_id']} = {results['best_run']['value']:.6g}")
 
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
 

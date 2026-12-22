@@ -265,6 +265,31 @@ def map_crystal(
         If inputs are invalid.
     """
     # Validate numeric inputs
+    def number(name, val):
+        # Annotation JSON often carries numbers as strings ("3.6")
+        if val is None:
+            return None
+        try:
+            if isinstance(val, bool):
+                raise TypeError
+            return float(val)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{name} must be a number (got {val!r})") from None
+
+    a, b, c = number("a", a), number("b", b), number("c", c)
+    alpha, beta, gamma = number("alpha", alpha), number("beta", beta), number("gamma", gamma)
+    if space_group is not None:
+        numeric_group = number("space_group", space_group)
+        if not math.isfinite(numeric_group) or numeric_group != int(numeric_group):
+            raise ValueError(f"space_group must be an integer (got {space_group!r})")
+        space_group = int(numeric_group)
+    if system is not None:
+        if not isinstance(system, str) or system.strip().lower() not in CRYSTAL_SYSTEMS:
+            raise ValueError(
+                f"system must be one of: {', '.join(sorted(CRYSTAL_SYSTEMS))} (got {system!r})"
+            )
+        system = system.strip().lower()
+
     for name, val in [("a", a), ("b", b), ("c", c)]:
         if val is not None:
             if not math.isfinite(val):

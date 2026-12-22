@@ -2,6 +2,14 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- `owl_parser.py`: the named parent is found when an anonymous restriction comes first; `IAO_0000115` definitions and `rdf:Description` union members are read.
+- `owl_parser.py`, `ontology_summarizer.py`, `class_browser.py`: classes with an `rdfs:label` or with a parent from another ontology no longer disappear from the hierarchy.
+- `class_browser.py`: a cyclic hierarchy no longer recurses forever.
+- `ontology_summarizer.py`: an unwritable `--output` exits 2.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added

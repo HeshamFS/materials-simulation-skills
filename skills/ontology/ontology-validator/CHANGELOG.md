@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- `relationship_checker.py`: unknown or missing subject and object classes are errors, class names are case-insensitive, union ranges are supported.
+- `schema_checker.py`: an annotation without a class is an error instead of being skipped as valid.
+- Entries that are not JSON objects exit 2.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added

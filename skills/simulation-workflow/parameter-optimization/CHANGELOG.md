@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `doe_generator.py`: `quasi-random` used multiples of one irrational number, so all points of a 2D design lay on a few lines. It now uses the R_d sequence. Samples for a given seed change.
+- `sensitivity_summary.py`: ranks by magnitude; a strong negative effect was listed last.
+- `surrogate_builder.py`: leave-one-out error is computed in closed form (same values, no refits), with a limit of 2000 RBF samples and exit 2 on overflow.
+
 ## [1.2.3] - 2026-10-19
 
 ### Fixed

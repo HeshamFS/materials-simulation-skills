@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `solver_selector.py`: root finding without a usable Jacobian gets Broyden, JFNK or Anderson. BFGS/L-BFGS need a symmetric system and are kept for `--problem-type optimization` or `--spd-hessian`.
+- `step_quality.py`: "expand" no longer shrinks a trust radius above 100 to 100. New optional `--max-trust-radius`.
+- `convergence_analyzer.py`, `residual_monitor.py`: round-off noise below the tolerance is no longer called divergence.
+
 ## [1.2.3] - 2026-10-19
 
 ### Fixed

@@ -132,7 +132,15 @@ def parse_params(params_str: str) -> List[Tuple[str, float, float, int]]:
         raise ValueError(
             f"Too many parameters ({len(specs)}); maximum is {MAX_PARAM_SPECS}"
         )
-    return [parse_param_spec(s) for s in specs]
+    params = [parse_param_spec(s) for s in specs]
+    names = [p[0] for p in params]
+    for i, name in enumerate(names):
+        for other in names[:i]:
+            if name == other:
+                raise ValueError(f"Parameter '{name}' is given more than once")
+            if name.startswith(other + ".") or other.startswith(name + "."):
+                raise ValueError(f"Parameters '{other}' and '{name}' overwrite each other")
+    return params
 
 
 def linspace(start: float, stop: float, count: int) -> List[float]:
@@ -140,11 +148,19 @@ def linspace(start: float, stop: float, count: int) -> List[float]:
     if count <= 1:
         return [start]
     step = (stop - start) / (count - 1)
-    return [start + i * step for i in range(count)]
+    # Use stop itself for the last point: start + (count-1)*step can miss it.
+    return [start + i * step for i in range(count - 1)] + [stop]
 
 
 def generate_grid(params: List[Tuple[str, float, float, int]]) -> List[Dict[str, float]]:
     """Generate full factorial grid of parameter combinations."""
+    total = math.prod(max(p[3], 1) for p in params)
+    if total > MAX_SAMPLES:
+        raise ValueError(
+            f"Sweep would create {total} configurations; maximum is {MAX_SAMPLES}. "
+            "Use fewer points per parameter or the lhs method."
+        )
+
     param_names = [p[0] for p in params]
     param_values = [linspace(p[1], p[2], p[3]) for p in params]
 
@@ -201,8 +217,32 @@ def generate_lhs(
 
 def load_base_config(path: str) -> Dict[str, Any]:
     """Load base configuration file."""
-    with open(path, "r") as f:
-        return json.load(f)
+    with open(path, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    if not isinstance(config, dict):
+        raise ValueError(f"Base config must be a JSON object: {path}")
+    return config
+
+
+def _has_nested(config: Dict[str, Any], dotted_key: str) -> bool:
+    """True if the dot-notation path exists in the config."""
+    node: Any = config
+    for key in dotted_key.split("."):
+        if not isinstance(node, dict) or key not in node:
+            return False
+        node = node[key]
+    return True
+
+
+def _leftover_outputs(output_dir: str) -> List[str]:
+    """Campaign state and result files of an earlier sweep in the directory."""
+    if not os.path.isdir(output_dir):
+        return []
+    return sorted(
+        name for name in os.listdir(output_dir)
+        if name == "campaign.json"
+        or re.match(r"(?:result_|output_|error_|job_\d+[._])", name)
+    )
 
 
 def _set_nested(target: Dict[str, Any], dotted_key: str, value: Any) -> None:
@@ -298,6 +338,20 @@ def generate_sweep(
 
     # Load base config
     base_config = load_base_config(base_config_path)
+    warnings: List[str] = []
+    for p in params:
+        if not _has_nested(base_config, p[0]):
+            warnings.append(
+                f"Parameter '{p[0]}' is not in the base config and was added as a new "
+                "key; check the spelling if the solver should already read it."
+            )
+    leftovers = _leftover_outputs(output_dir)
+    if leftovers:
+        warnings.append(
+            f"{len(leftovers)} file(s) from an earlier campaign are still in {output_dir} "
+            f"(for example {leftovers[0]}) and could be read as results of the new "
+            "configurations. Use an empty directory or move them away."
+        )
 
     # Generate parameter combinations
     if method == "grid":
@@ -330,6 +384,7 @@ def generate_sweep(
         "total_runs": len(configs),
         "base_config": os.path.basename(base_config_path),
         "parameters": [{"name": p[0], "min": p[1], "max": p[2]} for p in params],
+        "warnings": warnings,
     }
 
     manifest_path = os.path.join(output_dir, "manifest.json")
@@ -403,20 +458,25 @@ def main() -> None:
             seed=args.seed,
             force=args.force,
         )
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
+
+    for warning in result["warnings"]:
+        print(f"Warning: {warning}", file=sys.stderr)
 
     if args.json:
         # Output subset for JSON (exclude full param_space for brevity)
         output = {
             "configs": result["configs"],
             "parameter_space": {
-                k: [round(v, 8) for v in vals]
+                # 10 significant digits; round(v, 8) would turn 1e-9 into 0
+                k: [float(f"{v:.10g}") for v in vals]
                 for k, vals in result["parameter_space"].items()
             },
             "sweep_method": result["sweep_method"],
             "total_runs": result["total_runs"],
+            "warnings": result["warnings"],
         }
         print(json.dumps(output, indent=2))
     else:

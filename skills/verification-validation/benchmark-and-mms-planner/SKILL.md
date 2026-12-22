@@ -11,7 +11,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.1.3"
+  version: "1.1.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -69,7 +69,7 @@ Design a verification and validation plan before trusting simulation results. Th
 - `acceptance_criteria`
 - `warnings`
 
-The `accept_observed_order_min` is an **engineering screening heuristic**, not a certified bound: it is the formal `expected_order` reduced by a fractional tolerance (10% for high risk, 20% otherwise) and floored at first-order convergence (`1.0`). The relative band keeps strictness consistent across formal orders. See `references/vv_patterns.md`.
+The `accept_observed_order_min` is an **engineering screening heuristic**, not a certified bound: it is the formal `expected_order` reduced by a fractional tolerance (10% for high risk, 20% otherwise) and, for an expected order of at least 1, floored at first-order convergence (`1.0`). The relative band keeps strictness consistent across formal orders. See `references/vv_patterns.md`.
 
 ## Workflow
 
@@ -162,6 +162,7 @@ The frontmatter declares `allowed-tools: Read, Bash, Write, Grep, Glob`.
 
 ## Version History
 
+- 1.1.4: Let methods below first order pass their own acceptance threshold.
 - 1.1.3: Add a "Verification checklist" (evidence-based items tied to the planner's
   `refinement_protocol`, `mms_plan`, `acceptance_criteria`, and `warnings`) and a
   "Common pitfalls & rationalizations" table that pins down domain-specific V&V

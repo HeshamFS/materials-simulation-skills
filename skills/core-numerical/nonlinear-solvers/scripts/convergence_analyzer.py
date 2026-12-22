@@ -121,7 +121,7 @@ def analyze_convergence(
         }
 
     # Check for divergence
-    if n >= 2 and residuals[-1] > residuals[0] * 1.1:
+    if not converged and residuals[-1] > residuals[0] * 1.1:
         return {
             "converged": False,
             "iterations": n,

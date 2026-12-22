@@ -101,6 +101,8 @@ def summarize_ontology(source: str) -> Dict:
         children_of: Dict[Optional[str], List[str]] = {}
         for name, info in classes_dict.items():
             parent = info.get("parent")
+            if parent not in classes_dict:
+                parent = None  # defined in another ontology: a root here
             children_of.setdefault(parent, []).append(name)
 
         def _subtree(label: str) -> Dict:
@@ -161,7 +163,7 @@ def main() -> None:
     args = parse_args()
     try:
         summary = summarize_ontology(source=args.source)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         if args.json:
             json.dump({"error": str(exc)}, sys.stdout)
             print()

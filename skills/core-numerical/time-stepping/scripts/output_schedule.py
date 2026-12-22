@@ -19,19 +19,35 @@ def schedule_outputs(t_start: float, t_end: float, interval: float, max_outputs:
 
     # Generate by index to avoid accumulated float drift from repeated += interval.
     span = t_end - t_start
-    tol = 1e-9 * max(1.0, abs(t_end))
-    n = int(math.floor(span / interval + tol)) + 1
-    if n > max_outputs:
-        n = max_outputs
+    intervals = span / interval
+    if not math.isfinite(intervals):
+        raise ValueError("interval is too small for the requested time span")
+    # The tolerance is a fraction of ONE interval, so it behaves the same for
+    # nanosecond and gigasecond schedules. The second term covers the rounding
+    # of t_start/t_end themselves when they are large compared with interval.
+    rounding = 4.0 * sys.float_info.epsilon * max(abs(t_start), abs(t_end)) / interval
+    tol = min(1e-9 + rounding, 0.1)
+    requested = int(math.floor(intervals + tol)) + 1
+    n = min(requested, max_outputs)
     times: List[float] = [t_start + i * interval for i in range(n)]
     # Snap the final point to t_end when it is within tolerance (endpoint inclusive).
-    if times and abs(times[-1] - t_end) <= tol:
+    if times and n == requested and abs(intervals - (n - 1)) <= tol:
         times[-1] = t_end
+
+    warnings: List[str] = []
+    if n < requested:
+        warnings.append(
+            f"Schedule truncated: {requested} outputs requested but max_outputs is "
+            f"{max_outputs}; the last output is at {times[-1]:.6g}, before t_end "
+            f"{t_end:.6g}. Increase interval or max_outputs."
+        )
 
     return {
         "interval": interval,
         "count": len(times),
         "output_times": times,
+        "truncated": n < requested,
+        "warnings": warnings,
     }
 
 
@@ -60,6 +76,9 @@ def main() -> None:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
+        sys.exit(2)
 
     payload = {
         "inputs": {
@@ -81,6 +100,8 @@ def main() -> None:
     if result["output_times"]:
         print(f"  first: {result['output_times'][0]:.6g}")
         print(f"  last: {result['output_times'][-1]:.6g}")
+    for warning in result["warnings"]:
+        print(f"  warning: {warning}")
 
 
 if __name__ == "__main__":

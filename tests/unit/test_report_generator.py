@@ -216,7 +216,7 @@ class TestReportGenerator(unittest.TestCase):
         self.assertIs(result["convergence"]["residual"]["converged"], False)
 
     def test_analyze_history_complete_run_is_unchanged(self):
-        self._create_field_file("history.json", {"residual": [1.0, 0.1] + [1e-3] * 11})
+        self._create_field_file("history.json", {"residual": [1.0, 0.1] + [1e-7] * 11})
         result = self.mod.analyze_history_files(self.results_dir, ["history.json"])
         self.assertIs(result["convergence"]["residual"]["converged"], True)
         self.assertNotIn("invalid_samples", result["convergence"]["residual"])

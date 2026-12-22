@@ -16,7 +16,12 @@ def estimate_truncation_error(dx: float, accuracy: int, scale: float) -> Dict[st
     if not math.isfinite(scale) or scale < 0:
         raise ValueError("scale must be non-negative")
 
-    error_scale = scale * (dx ** accuracy)
+    try:
+        error_scale = scale * (dx ** accuracy)
+    except OverflowError:
+        error_scale = math.inf
+    if not math.isfinite(error_scale):
+        raise ValueError("error_scale is outside the floating-point range; check dx and scale")
     reduction_if_halved = 2 ** accuracy
     return {
         "error_scale": error_scale,
@@ -48,6 +53,9 @@ def main() -> None:
         result = estimate_truncation_error(args.dx, args.accuracy, args.scale)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     payload = {

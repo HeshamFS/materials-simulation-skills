@@ -139,6 +139,40 @@ class TestMssCli(unittest.TestCase):
             self.assertEqual(list(installed_dir.rglob("__pycache__")), [])
             self.assertEqual(list(installed_dir.rglob("*.pyc")), [])
 
+    def test_commands_ignore_a_foreign_project_with_a_skills_folder(self):
+        """list/run in another project must serve the bundled skills, not its skills/ folder."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mine = Path(tmp) / "skills" / "mine"
+            mine.mkdir(parents=True)
+            (Path(tmp) / "pyproject.toml").write_text('[project]\nname = "other"\n', encoding="utf-8")
+            (mine / "SKILL.md").write_text("---\nname: mine\ndescription: x\n---\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "materials_simulation_skills.cli", "list"],
+                cwd=tmp,
+                env={"PYTHONPATH": str(ROOT), **__import__("os").environ},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("numerical-stability", result.stdout)
+            self.assertNotIn("mine", result.stdout)
+
+    def test_force_install_never_deletes_the_skill_source(self):
+        source = ROOT / "skills" / "core-numerical"
+        result = self.run_mss(
+            ["install", "--agent", "codex", "--skill", "time-stepping", "--dest", str(source), "--force"]
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue((source / "time-stepping" / "SKILL.md").is_file())
+
+    def test_conflict_leaves_no_partial_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "workflow-engine-mapper").mkdir()
+            result = self.run_mss(["install", "--agent", "codex", "--all", "--dest", tmp])
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["workflow-engine-mapper"])
+
     def test_install_rejects_mutually_exclusive_targets(self):
         result = self.run_mss(
             ["install", "--agent", "codex", "--skill", "md-analysis-planner", "--all"]

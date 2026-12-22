@@ -231,7 +231,7 @@ def main():
             else:
                 print("Efficiency remains above 0.70 for all configurations")
 
-    except (FileNotFoundError, ValueError) as e:
+    except (OSError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:
