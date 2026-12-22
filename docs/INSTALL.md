@@ -10,7 +10,7 @@ box and place skills in the shared `~/.agents/skills/` (or per-agent) location:
 
 ```bash
 npx skills add HeshamFS/materials-simulation-skills
-gh skill install HeshamFS/materials-simulation-skills --pin v1.0.0   # version-pinned, reproducible
+gh skill install HeshamFS/materials-simulation-skills --pin v1.1.0   # version-pinned, reproducible
 ```
 
 ### Bundles via the `mss` CLI

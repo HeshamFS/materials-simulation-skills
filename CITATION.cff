@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/HeshamFS/materials-simulation-skills"
 url: "https://github.com/HeshamFS/materials-simulation-skills"
 license: "Apache-2.0"
-version: "1.0.0"
-date-released: "2026-05-18"
+version: "1.1.0"
+date-released: "2026-12-22"
 keywords:
   - agent-skills
   - computational-materials-science
