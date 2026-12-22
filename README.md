@@ -1,49 +1,48 @@
-# Materials Simulation Skills
+<p align="center">
+  <a href="https://heshamfs.github.io/materials-simulation-skills/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://heshamfs.github.io/materials-simulation-skills/readme/banner-dark.webp">
+      <img src="https://heshamfs.github.io/materials-simulation-skills/readme/banner-light.webp" width="100%" alt="Materials Simulation Skills. Give your AI coding agent tested Python tools for computational materials science.">
+    </picture>
+  </a>
+</p>
 
-[![CI](https://github.com/HeshamFS/materials-simulation-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/HeshamFS/materials-simulation-skills/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/materials-simulation-skills.svg)](https://pypi.org/project/materials-simulation-skills/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.10-3.12](https://img.shields.io/badge/Python-3.10--3.12-blue.svg)](https://www.python.org/)
-[![Agent Skills](https://img.shields.io/badge/Agent_Skills-standard-orange.svg)](https://agentskills.io)
+<h3 align="center">
+  <a href="https://heshamfs.github.io/materials-simulation-skills/#library">Browse&nbsp;the&nbsp;skills</a> &nbsp;&nbsp;
+  <a href="https://heshamfs.github.io/materials-simulation-skills/#install">Install</a> &nbsp;&nbsp;
+  <a href="https://heshamfs.github.io/materials-simulation-skills/#how">Try&nbsp;a&nbsp;live&nbsp;check</a> &nbsp;&nbsp;
+  <a href="#documentation">Docs</a>
+</h3>
 
-**Give your AI coding agent real expertise in numerical methods, simulation best practices, and computational materials science, so it stops guessing.**
+<p align="center">
+  <a href="https://github.com/HeshamFS/materials-simulation-skills/actions/workflows/ci.yml"><img src="https://github.com/HeshamFS/materials-simulation-skills/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/materials-simulation-skills/"><img src="https://img.shields.io/pypi/v/materials-simulation-skills.svg?color=164fea" alt="PyPI"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10--3.12-164fea.svg" alt="Python 3.10 to 3.12"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-164fea.svg" alt="Apache 2.0 license"></a>
+  <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-standard-164fea.svg" alt="Agent Skills standard"></a>
+</p>
 
-**[Browse the skills on the website](https://heshamfs.github.io/materials-simulation-skills/)**: search them, see real commands and outputs, and get the install command for your agent.
+## Ask a question, get a checked answer
 
-```text
-You: Check if dt=0.001 is stable for my advection problem with v=2.0 m/s and dx=0.01.
+<p align="center">
+  <a href="https://heshamfs.github.io/materials-simulation-skills/#how"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/stable.svg" width="410" alt="Grid spacing 10 mm, flow speed 2 m/s, time step 4 ms. Yes, it is stable. The Courant number is 0.8, within the limit of 1. The computed pulse stays close to the exact one."></a>
+  <a href="https://heshamfs.github.io/materials-simulation-skills/#how"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/unstable.svg" width="410" alt="The same case with a time step of 6 ms. No, it will blow up. The Courant number is 1.2, above the limit of 1. The computed pulse breaks into growing oscillations."></a>
+</p>
 
-Agent: I'll use the numerical-stability skill to check this.
-       [runs cfl_checker.py --dx 0.01 --dt 0.001 --velocity 2.0 --json]
+A skill is a folder of instructions plus small, tested scripts. Your agent finds the right one on its own, runs its script with your numbers and explains the result, so it stops guessing. This is the command behind the second answer, and every script runs by hand like this:
 
-       CFL number = 0.2 (limit: 1.0) -- stable.
-       Recommended max dt = 0.005 with safety factor 1.0.
+```bash
+pip install materials-simulation-skills
+mss run numerical-stability cfl_checker -- --dx 0.01 --dt 0.006 --velocity 2 --json
 ```
 
-**24 skills** cover numerical methods, simulation workflows, HPC deployment, verification and validation, FAIR data, robustness, and materials ontologies. They follow the open [Agent Skills standard](https://agentskills.io) and work in **20+ tools**, including Claude Code, Codex, Cursor, Antigravity and GitHub Copilot.
-
----
-
-## How it works
-
-```mermaid
-flowchart LR
-    A["You ask a<br/>simulation question"] --> B["The agent picks<br/>the matching skill"]
-    B --> C["The skill's script runs<br/>with your numbers"]
-    C --> D["The agent explains<br/>the checked result"]
-```
-
-A skill is a folder of instructions plus small, tested scripts. Your agent finds it on its own and loads it only when a question needs it, so there is nothing to wire up and no prompt to write.
-
----
-
-## Quick start
-
-### 1. Install
+## Install
 
 ```bash
 npx skills add HeshamFS/materials-simulation-skills
 ```
+
+This works with Claude Code, Codex, Cursor, GitHub Copilot, Antigravity and other tools that follow the open [Agent Skills standard](https://agentskills.io). The **[installer on the website](https://heshamfs.github.io/materials-simulation-skills/#install)** builds the exact command for your agent.
 
 <details>
 <summary>Other ways to install</summary>
@@ -72,9 +71,7 @@ The per-agent guide is in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 </details>
 
-### 2. Ask your agent
-
-Describe the task in your own words. The agent picks the skill:
+Then ask in your own words:
 
 ```text
 Is dt=0.001 stable for advection with v=2.0 m/s and dx=0.01?
@@ -84,41 +81,43 @@ Is dt=0.001 stable for advection with v=2.0 m/s and dx=0.01?
 My GMRES solve stalls. Which preconditioner should I try?
 ```
 
-You can also name a skill:
-
 ```text
 Use convergence-study to check if my mesh is in the asymptotic range:
 h = 0.4, 0.2, 0.1 gave stress = 98.5, 99.6, 99.9 MPa.
 ```
 
-### 3. Check the result
+## The skills
 
-The agent runs the skill's script with your numbers and explains the output, as in the example at the top. Every script also runs by hand, so you can check any answer yourself:
+**24 skills** in 8 categories. Select one to see what it does, with real commands and outputs.
 
-```bash
-pip install materials-simulation-skills
-mss list                                              # list skills
-mss run numerical-stability cfl_checker -- --dx 0.01 --dt 0.001 --velocity 2.0 --json
-```
+<p align="center">
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-convergence-study"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/convergence-study.svg" width="160" alt="Convergence study: Measure the real order of convergence and the error on your finest mesh." title="Measure the real order of convergence and the error on your finest mesh."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-differentiation-schemes"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/differentiation-schemes.svg" width="160" alt="Differentiation schemes: Pick a finite-difference scheme and get its exact stencil coefficients." title="Pick a finite-difference scheme and get its exact stencil coefficients."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-linear-solvers"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/linear-solvers.svg" width="160" alt="Linear solvers: Choose a solver and preconditioner for Ax = b, and find out why one stalls." title="Choose a solver and preconditioner for Ax = b, and find out why one stalls."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-mesh-generation"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/mesh-generation.svg" width="160" alt="Mesh generation: Size a grid from the physics and check cell quality before you run." title="Size a grid from the physics and check cell quality before you run."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-nonlinear-solvers"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/nonlinear-solvers.svg" width="160" alt="Nonlinear solvers: Choose and tune Newton-type solvers, and diagnose slow convergence." title="Choose and tune Newton-type solvers, and diagnose slow convergence."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-numerical-integration"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/numerical-integration.svg" width="160" alt="Numerical integration: Pick a time integrator, set tolerances and control the step size." title="Pick a time integrator, set tolerances and control the step size."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-numerical-stability"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/numerical-stability.svg" width="160" alt="Numerical stability: Check whether a time step is stable before the run blows up." title="Check whether a time step is stable before the run blows up."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-time-stepping"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/time-stepping.svg" width="160" alt="Time stepping: Plan the time step, ramp-up, output times and checkpoints." title="Plan the time step, ramp-up, output times and checkpoints."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-md-analysis-planner"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/md-analysis-planner.svg" width="160" alt="MD analysis planner: Plan RDF, diffusion and other MD analysis before trusting the trajectory." title="Plan RDF, diffusion and other MD analysis before trusting the trajectory."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-parameter-optimization"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/parameter-optimization.svg" width="160" alt="Parameter optimization: Design experiments, rank parameters and choose an optimizer." title="Design experiments, rank parameters and choose an optimizer."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-performance-profiling"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/performance-profiling.svg" width="160" alt="Performance profiling: Find the slow phase, measure parallel scaling and estimate memory." title="Find the slow phase, measure parallel scaling and estimate memory."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-post-processing"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/post-processing.svg" width="160" alt="Post processing: Extract fields, statistics and convergence from simulation output." title="Extract fields, statistics and convergence from simulation output."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-simulation-orchestrator"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/simulation-orchestrator.svg" width="160" alt="Simulation orchestrator: Generate parameter sweeps, track the jobs and collect the results." title="Generate parameter sweeps, track the jobs and collect the results."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-simulation-validator"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/simulation-validator.svg" width="160" alt="Simulation validator: Check a simulation before, during and after the run." title="Check a simulation before, during and after the run."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-workflow-engine-mapper"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/workflow-engine-mapper.svg" width="160" alt="Workflow engine mapper: Decide between atomate2, jobflow, AiiDA, pyiron or a plain script." title="Decide between atomate2, jobflow, AiiDA, pyiron or a plain script."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-ontology-explorer"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/ontology-explorer.svg" width="160" alt="Ontology explorer: Browse and search the classes and properties in CMSO and ASMO." title="Browse and search the classes and properties in CMSO and ASMO."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-ontology-mapper"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/ontology-mapper.svg" width="160" alt="Ontology mapper: Translate terms and crystal data into standard ontology annotations." title="Translate terms and crystal data into standard ontology annotations."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-ontology-validator"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/ontology-validator.svg" width="160" alt="Ontology validator: Check annotations for unknown terms, wrong relations and missing fields." title="Check annotations for unknown terms, wrong relations and missing fields."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-hpc-runtime-doctor"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/hpc-runtime-doctor.svg" width="160" alt="HPC runtime doctor: Find out why a cluster job failed, stalled or ran slowly." title="Find out why a cluster job failed, stalled or ran slowly."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-slurm-job-script-generator"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/slurm-job-script-generator.svg" width="160" alt="SLURM job script generator: Get a correct sbatch script, with conflicting requests flagged." title="Get a correct sbatch script, with conflicting requests flagged."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-benchmark-and-mms-planner"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/benchmark-and-mms-planner.svg" width="160" alt="Benchmark and MMS planner: Plan the benchmarks and manufactured solutions that put a solver to the test." title="Plan the benchmarks and manufactured solutions that put a solver to the test."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-fair-simulation-packager"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/fair-simulation-packager.svg" width="160" alt="FAIR simulation packager: Package inputs, outputs, units and hashes so others can reproduce the run." title="Package inputs, outputs, units and hashes so others can reproduce the run."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-simulation-failure-triage"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/simulation-failure-triage.svg" width="160" alt="Simulation failure triage: Classify a failed run and get a safe, one-change-at-a-time retry plan." title="Classify a failed run and get a safe, one-change-at-a-time retry plan."></a>
+<a href="https://heshamfs.github.io/materials-simulation-skills/#skill-skill-evaluator"><img src="https://heshamfs.github.io/materials-simulation-skills/readme/skill-evaluator.svg" width="160" alt="Skill evaluator: Test whether a skill actually helps an agent, on any agent CLI." title="Test whether a skill actually helps an agent, on any agent CLI."></a>
+</p>
 
----
-
-## What's inside
-
-**24 skills** in 8 categories. The full catalog is in **[docs/SKILLS.md](docs/SKILLS.md)**, and in machine-readable form in [`skills_index.json`](skills_index.json).
-
-| Category | Skills | Focus |
-|---|---|---|
-| Core Numerical | 8 | stability, time-stepping, meshing, convergence, integration, differentiation, linear/nonlinear solvers |
-| Simulation Workflow | 7 | validation, DOE/optimization, orchestration, post-processing, profiling, workflow mapping, MD analysis |
-| Ontology | 3 | CMSO/ASMO exploration, mapping, validation |
-| HPC Deployment | 2 | SLURM script generation, runtime diagnosis |
-| Verification & Validation | 1 | manufactured solutions, benchmarks, pass/fail reports |
-| Data Management | 1 | FAIR reproducibility packaging |
-| Robustness | 1 | cross-code failure triage and retry ladders |
-| Meta | 1 | `skill-evaluator`: evaluate any skill across any agent CLI |
-
----
+The same list as text is in **[docs/SKILLS.md](docs/SKILLS.md)**, and in machine-readable form in [`skills_index.json`](skills_index.json).
 
 ## How it's tested
 
@@ -127,9 +126,7 @@ mss run numerical-stability cfl_checker -- --dx 0.01 --dt 0.001 --velocity 2.0 -
 - **Rules cite their source**, such as ASME V&V20, the SchedMD `sbatch` spec and CMSO IRIs.
 - **Not yet shown:** that a live agent gives better scientific answers with these skills than without them. The harness to measure it exists, and the work is tracked in [#13](https://github.com/HeshamFS/materials-simulation-skills/issues/13).
 
-Read **[validation scope and remaining limits](docs/VALIDATION_SCOPE.md)** before treating a passing check as evidence about a physical simulation. Method and harness: [evaluation methodology](docs/EVALUATION_METHODOLOGY.md) · [eval harness](docs/EVAL_HARNESS.md).
-
----
+Read **[validation scope and remaining limits](docs/VALIDATION_SCOPE.md)** before treating a passing check as evidence about a physical simulation. Method and harness: [evaluation methodology](docs/EVALUATION_METHODOLOGY.md) and [eval harness](docs/EVAL_HARNESS.md).
 
 ## Contributing
 
@@ -150,8 +147,6 @@ mss eval                      # run the deterministic eval gate
 python -m pytest tests/       # full test suite
 ```
 
----
-
 ## Documentation
 
 | Doc | What's in it |
@@ -162,9 +157,7 @@ python -m pytest tests/       # full test suite
 | [docs/EVAL_HARNESS.md](docs/EVAL_HARNESS.md) | The three-layer evaluation harness |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The Materials Simulation Skill Protocol |
 | [docs/SECURITY.md](docs/SECURITY.md) | Safeguards and security tiers |
-| [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) | Contributing guide · direction |
-
----
+| [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md) | Contributing guide, direction |
 
 ## Citation
 

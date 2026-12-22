@@ -47,6 +47,13 @@ class TestBuildSite(TestCase):
         self.assertLessEqual(set(self.config["blurbs"]), names)
         self.assertEqual(len(set(pictures.values())), len(pictures))
 
+    def test_readme_shows_every_skill(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for skill in self.index["skills"]:
+            with self.subTest(skill=skill["name"]):
+                self.assertIn(f"#skill-{skill['name']}\"", readme)
+                self.assertIn(f"/readme/{skill['name']}.svg\"", readme)
+
 
 @skipUnless(shutil.which("node"), "needs Node.js")
 class TestLiveCheck(TestCase):
