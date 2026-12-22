@@ -86,14 +86,17 @@ def _path_to_root(classes: Dict, label: str) -> List[str]:
     return path
 
 
-def _subtree(classes: Dict, label: str, depth: int, current: int = 0) -> Dict:
+def _subtree(classes: Dict, label: str, depth: int, current: int = 0,
+             ancestors: frozenset = frozenset()) -> Dict:
     """Build a subtree dict down to a given depth."""
     if depth >= 0 and current >= depth:
         return {}
     children = classes.get(label, {}).get("children", [])
+    ancestors = ancestors | {label}
     return {
-        child: _subtree(classes, child, depth, current + 1)
+        child: _subtree(classes, child, depth, current + 1, ancestors)
         for child in sorted(children)
+        if child not in ancestors  # a cyclic hierarchy must not recurse forever
     }
 
 
@@ -174,7 +177,7 @@ def browse_class(
     if list_roots:
         roots = [
             name for name, info in classes.items()
-            if not info.get("parent")
+            if info.get("parent") not in classes
         ]
         result["roots"] = sorted(roots)
 

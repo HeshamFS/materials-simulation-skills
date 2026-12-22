@@ -68,6 +68,16 @@ def _is_subclass_of(classes: Dict, child: str, parent: str) -> bool:
     return False
 
 
+def _canonical_class(classes: Dict, name: str) -> Optional[str]:
+    """Ontology spelling of a class name (case-insensitive), or None."""
+    if name in classes:
+        return name
+    for known in classes:
+        if known.lower() == name.lower():
+            return known
+    return None
+
+
 def check_relationships(
     summary: Dict,
     relationships: List[Dict],
@@ -107,7 +117,7 @@ def check_relationships(
 
     for rel in relationships:
         if not isinstance(rel, dict):
-            continue
+            raise ValueError("Each relationship must be a JSON object")
 
         subject = rel.get("subject_class", "")
         prop_name = rel.get("property", "")
@@ -120,6 +130,16 @@ def check_relationships(
                 )
         rel_errors: List[str] = []
 
+        # An unknown or missing class can never be a valid end of a relationship,
+        # also when the property itself declares no domain or range.
+        for role, name in (("Subject", subject), ("Object", obj)):
+            if not name:
+                rel_errors.append(f"{role} class is missing")
+            elif classes and _canonical_class(classes, name) is None:
+                rel_errors.append(f"{role} class '{name}' not found in ontology")
+        subject_cls = _canonical_class(classes, subject) or subject
+        object_cls = _canonical_class(classes, obj) or obj
+
         # Find the property (case-insensitive)
         prop_info = None
         matched_prop = None
@@ -129,7 +149,7 @@ def check_relationships(
                 matched_prop = p_name
                 break
 
-        if not prop_info:
+        if prop_info is None:
             rel_errors.append(f"Property '{prop_name}' not found in ontology")
         else:
             # Check domain
@@ -137,7 +157,7 @@ def check_relationships(
             if domain and subject:
                 domain_parts = [d.strip() for d in domain.split("|")]
                 domain_ok = any(
-                    _is_subclass_of(classes, subject, d) for d in domain_parts
+                    _is_subclass_of(classes, subject_cls, d) for d in domain_parts
                 )
                 if not domain_ok:
                     rel_errors.append(
@@ -148,7 +168,9 @@ def check_relationships(
             # Check range
             range_ = prop_info.get("range", "")
             if range_ and obj:
-                range_ok = _is_subclass_of(classes, obj, range_)
+                range_ok = any(
+                    _is_subclass_of(classes, object_cls, r.strip()) for r in range_.split("|")
+                )
                 if not range_ok:
                     rel_errors.append(
                         f"Object '{obj}' is not compatible with "

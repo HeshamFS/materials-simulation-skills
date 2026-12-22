@@ -36,6 +36,8 @@ NS = {
 
 # IAO annotation IRIs used by CMSO for definitions
 IAO_DEFINITION = "http://purl.obolibrary.org/obo/IAO_0000115"
+# The same property as an XML element name: {namespace}localname
+IAO_DEFINITION_TAG = f"{{{NS['obo']}}}IAO_0000115"
 
 
 def _local_name(iri: str) -> str:
@@ -71,7 +73,7 @@ def _find_description(elem: ET.Element) -> Optional[str]:
     for tag in [
         f"{{{NS['rdfs']}}}comment",
         f"{{{NS['skos']}}}definition",
-        f"{{{IAO_DEFINITION}}}",
+        IAO_DEFINITION_TAG,
     ]:
         desc_el = elem.find(tag)
         if desc_el is not None and desc_el.text:
@@ -88,8 +90,8 @@ def _find_description(elem: ET.Element) -> Optional[str]:
 
 def _find_parent_class(elem: ET.Element) -> Optional[str]:
     """Find the direct rdfs:subClassOf parent IRI (simple case only)."""
-    sub = elem.find(f"{{{NS['rdfs']}}}subClassOf")
-    if sub is not None:
+    # An anonymous restriction can come before the named parent
+    for sub in elem.findall(f"{{{NS['rdfs']}}}subClassOf"):
         resource = _get_resource(sub)
         if resource:
             return resource
@@ -110,7 +112,7 @@ def _find_domain(elem: ET.Element) -> Optional[str]:
         union = cls_el.find(f"{{{NS['owl']}}}unionOf")
         if union is not None:
             members = []
-            for desc in union.findall(f"{{{NS['rdfs']}}}Description"):
+            for desc in union.findall(f"{{{NS['rdf']}}}Description"):
                 about = _get_about(desc)
                 if about:
                     members.append(_local_name(about))
@@ -135,9 +137,16 @@ def _find_range(elem: ET.Element) -> Optional[str]:
 
 def _build_hierarchy(classes: List[Dict]) -> Dict:
     """Build a nested tree dict from flat class list with parent pointers."""
+    # Parents are IRI local names while the tree is keyed by label; the two
+    # differ as soon as a class has an rdfs:label ("Crystal Structure").
+    label_of = {_local_name(cls["iri"]): cls["label"] for cls in classes if cls.get("iri")}
+    labels = {cls["label"] for cls in classes}
     children_map: Dict[Optional[str], List[str]] = {}
     for cls in classes:
         parent = cls.get("parent")
+        parent = label_of.get(parent, parent)
+        if parent not in labels:
+            parent = None  # defined in another (imported) ontology: a root here
         children_map.setdefault(parent, []).append(cls["label"])
 
     def _subtree(label: str, ancestors: frozenset[str], depth: int) -> Dict:
