@@ -11,7 +11,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -177,6 +177,7 @@ This skill creates a metadata manifest. It does not upload to NOMAD, Materials P
 
 ## Version History
 
+- 1.2.3: Accept compound unit expressions.
 - 1.2.0: Made eval cases discriminating by pinning the script's exact `--json`
   output (per-file `sha256`/`size_bytes`, `units`, `structure_id`, `engine_version`,
   `missing_files`, and the tri-state `has_hashes_for_existing_files`) against

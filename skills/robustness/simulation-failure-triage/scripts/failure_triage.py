@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List
@@ -30,6 +31,8 @@ PATTERNS = {
     "crash": ("process crash / memory fault", "Check for out-of-bounds/null-pointer bugs and stack/heap overflow, validate input array sizes and indices, verify available memory and ulimits, and confirm library/MPI/BLAS build/ABI consistency; reproduce under a debugger (gdb/valgrind/ASan) on the smallest case."),
 }
 
+# Phrases are matched as whole words: "nan" must not match "nanoindentation" and
+# "killed" must not match "skilled".
 LOG_HINTS = {
     "lost atoms": "pressure-blowup",
     "nan": "nan",
@@ -44,9 +47,21 @@ LOG_HINTS = {
     "sigsegv": "crash",
     "signal 11": "crash",
     "core dumped": "crash",
-    "potcar": "bad-pseudopotential",
     "pair coeff": "missing-potential",
 }
+
+# Every VASP log names its POTCAR, so the name alone says nothing. It is evidence
+# only on a line that also reports a problem.
+_POTCAR_PROBLEM = (
+    r"(?:error|warning|incompatible|mismatch|missing|not found|no such|wrong|"
+    r"inconsistent|differ\w*|cannot|can't|could not|unable|unknown)"
+)
+LOG_HINT_PATTERNS = [
+    (re.compile(rf"(?<![a-z0-9]){re.escape(phrase)}s?(?![a-z0-9])"), symptom)
+    for phrase, symptom in LOG_HINTS.items()
+] + [
+    (re.compile(rf"potcar[^\n]*{_POTCAR_PROBLEM}|{_POTCAR_PROBLEM}[^\n]*potcar"), "bad-pseudopotential"),
+]
 
 
 def _split(value: str) -> List[str]:
@@ -84,8 +99,8 @@ def triage_failure(
             raise ValueError(f"symptom too long (max {MAX_SYMPTOM_LEN} characters)")
     inferred = list(symptoms)
     lower_log = log_text.lower()
-    for phrase, symptom in LOG_HINTS.items():
-        if phrase in lower_log and symptom not in inferred:
+    for pattern, symptom in LOG_HINT_PATTERNS:
+        if symptom not in inferred and pattern.search(lower_log):
             inferred.append(symptom)
 
     likely_causes = []
