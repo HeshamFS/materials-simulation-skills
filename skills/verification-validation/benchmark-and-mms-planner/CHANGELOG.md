@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4 - 2026-12-22
+
+### Fixed
+- The floor of 1.0 applies only when the expected order is at least 1. For an expected order of 0.5 the threshold was 1.0, which such a method cannot reach.
+
 ## 1.1.3 - 2026-06-24
 
 ### Added

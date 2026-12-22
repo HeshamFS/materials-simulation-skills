@@ -15,7 +15,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .skill_utils import _parse_frontmatter, find_repo_root, frontmatter_standards, iter_skill_dirs
+from . import __version__
+from .skill_utils import (
+    _parse_frontmatter,
+    find_repo_root,
+    frontmatter_allowed_tools,
+    frontmatter_depends_on,
+    frontmatter_standards,
+    iter_skill_dirs,
+)
 
 INDEX_SCHEMA_ID = "materials-simulation-skills.index.v1"
 REPOSITORY = "HeshamFS/materials-simulation-skills"
@@ -86,7 +94,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
             deterministic_checks += len(checks)
 
     coverage = round(cases_with_checks / eval_cases, 4) if eval_cases else 0.0
-    tools = meta.get("allowed_tools", "")
+    tools = frontmatter_allowed_tools(skill_dir)
     return {
         "name": fm.get("name", skill_dir.name),
         "category": category,
@@ -94,7 +102,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
         "description": fm.get("description", ""),
         "version": meta.get("version", ""),
         "security_tier": meta.get("security_tier", ""),
-        "allowed_tools": [t.strip() for t in tools.split(",") if t.strip()],
+        "allowed_tools": tools,
         "scripts": len(scripts),
         "eval_cases": eval_cases,
         "deterministic_checks": deterministic_checks,
@@ -103,6 +111,7 @@ def _skill_record(root: Path, skill_dir: Path) -> dict[str, Any]:
         "last_deterministic_eval": meta.get("last_deterministic_eval", ""),
         "agent_evaluation_status": meta.get("agent_evaluation_status", "unknown"),
         "standards": frontmatter_standards(skill_dir),
+        "depends_on": frontmatter_depends_on(skill_dir),
     }
 
 
@@ -128,7 +137,10 @@ def build_index(root: Path | None = None) -> dict[str, Any]:
     # Curated cross-cutting bundles (validated against the tree).
     for name in sorted(CURATED_BUNDLES):
         spec = CURATED_BUNDLES[name]
-        members = [s for s in spec["skills"] if s in by_name]
+        missing = [s for s in spec["skills"] if s not in by_name]
+        if missing:
+            raise ValueError(f"Curated bundle {name!r} references unknown skill(s): {', '.join(missing)}")
+        members = list(spec["skills"])
         bundles.append({
             "name": name,
             "kind": "curated",
@@ -184,7 +196,7 @@ def build_marketplace(index: dict[str, Any]) -> dict[str, Any]:
         "description": "Validated, agent-agnostic Agent Skills for computational "
                        "materials science and numerical simulation.",
         "owner": {"name": "Hesham Salama", "url": f"https://github.com/{REPOSITORY.split('/')[0]}"},
-        "metadata": {"version": "1.0.0"},
+        "metadata": {"version": __version__},
         "plugins": plugins,
     }
 

@@ -3,7 +3,7 @@
 This project distinguishes two very different questions:
 
 1. **Do the scripts compute correctly?** — answered by the unit/integration test
-   suite (`tests/`, 1283 tests). These call each script's pure-function core and
+   suite (`tests/`, 1,650+ tests). These call each script's pure-function core and
    CLI directly.
 2. **Do the *skills* work as skills?** — i.e. when an agent reads a `SKILL.md`
    and follows it on a realistic prompt, does it pick the right script, pass the
@@ -82,12 +82,14 @@ The same engine is vendored standalone in
 
 ### Coverage today
 
-Seeded checks act as **skill-level regression guards** for the highest-risk
-behaviors fixed in the audit (CFL/Fourier verdicts, GCI/Richardson observed
-order, mesh skewness vs. anisotropy, least-squares solver selection, finite-
-difference stencils), plus the `skill-evaluator` adapter registry. Extending
-coverage = adding `script_checks` to more eval cases. Cases with no `script_checks`
-are reported as "LLM-judge only".
+Every one of the **115 eval cases** across all **24 skills** carries deterministic
+`script_checks` (**131 checks, 725 assertions**, 100% deterministic coverage).
+These act as skill-level regression guards for the highest-risk behaviors
+(CFL/Fourier verdicts, GCI/Richardson observed order, mesh skewness vs.
+anisotropy, least-squares solver selection, finite-difference stencils, ontology
+mapping, and the `skill-evaluator` adapter registry). Any new eval case with a
+computable answer should add `script_checks`; advisory cases without them are
+reported as "LLM-judge only".
 
 ---
 

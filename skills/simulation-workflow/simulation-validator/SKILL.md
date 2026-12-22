@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
+  version: "1.2.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -293,6 +293,7 @@ with the concrete artifact named. Record these in your summary to the user.
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Remove false alarms and catch NaN settings, gradual growth and small-unit mass loss.
 - **v1.2.3** (2026-10-19): Reject invalid or incomplete metrics and distinguish the check-pass fraction from physical or statistical confidence.
 
 - **v1.2.2** (2026-06-24): Added a Verification checklist (evidence-based, tied to the four scripts' JSON outputs) and a Common pitfalls & rationalizations table to harden agent interpretation of validation verdicts.

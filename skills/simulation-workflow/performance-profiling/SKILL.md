@@ -11,13 +11,13 @@ description: >
   tune the preconditioner or reduce I/O frequency, or estimating if a problem
   fits in available RAM, even if the user only says "my simulation is too
   slow" or "how many nodes do I need."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
-  security_tier: medium
+  version: "1.2.3"
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -247,7 +247,7 @@ The estimate is intentionally conservative so a "will it fit in RAM?" decision d
 
 ### Solver Bottlenecks
 - Use algebraic multigrid (AMG) preconditioner
-- Tighten solver tolerance if over-solving
+- Loosen solver tolerance if over-solving
 - Consider direct solver for small problems
 - Profile matrix assembly vs solve time
 
@@ -317,14 +317,14 @@ Before trusting a profiling result or acting on a recommendation, record the con
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, simulation logs, and result files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save profiling reports or optimization recommendations; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate log files, result files, and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing untrusted simulation logs or result files
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) limits the agent to read/write operations only
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated flags
 - Phase names and diagnostic strings are sanitized before inclusion in output to prevent injection
 
 ## Limitations

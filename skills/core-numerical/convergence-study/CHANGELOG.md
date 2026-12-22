@@ -2,6 +2,12 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `richardson_extrapolation.py`, `h_refinement.py`, `dt_refinement.py`, `gci_calculator.py`: exit 2 with a message instead of a traceback when a result leaves the floating-point range.
+- Notes no longer print a literal `%%`.
+
 ## [1.2.3] - 2026-10-19
 
 ### Added

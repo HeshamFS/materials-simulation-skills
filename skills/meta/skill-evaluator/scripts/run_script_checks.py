@@ -98,6 +98,8 @@ def _grade_assertion(parsed: Any, spec: dict) -> tuple[bool, str]:
         elif op == "type":
             if expected == "number":
                 ok = isinstance(actual, (int, float)) and not isinstance(actual, bool)
+            elif expected == "int":
+                ok = isinstance(actual, int) and not isinstance(actual, bool)
             else:
                 tmap = {"int": int, "float": float, "str": str, "bool": bool,
                         "list": list, "dict": dict, "null": type(None)}
@@ -122,18 +124,28 @@ def _run_check(skill_dir: Path, check: dict) -> dict:
     if not cmd or not isinstance(cmd, list):
         rec["error"] = "script_check missing list 'cmd'"
         return rec
-    script = (skill_dir / cmd[0]).resolve()
-    if not script.exists():
+    skill_root = skill_dir.resolve()
+    script = (skill_root / cmd[0]).resolve()
+    timeout = int(check.get("timeout", 60))
+    if not script.is_relative_to(skill_root):
+        rec["error"] = f"script escapes skill directory: {cmd[0]}"
+        return rec
+    if not script.is_file():
         rec["error"] = f"script not found: {cmd[0]}"
         return rec
-    proc = subprocess.run([sys.executable, str(script), *[str(a) for a in cmd[1:]]],
-                          cwd=skill_dir, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run([sys.executable, str(script), *[str(a) for a in cmd[1:]]],
+                              cwd=skill_root, capture_output=True, text=True, check=False, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        rec["error"] = f"timed out after {timeout}s"
+        return rec
     rec["exit_code"] = proc.returncode
-    exit_ok = proc.returncode == int(check.get("expect_exit", 0))
+    expect_exit = int(check.get("expect_exit", 0))
+    exit_ok = proc.returncode == expect_exit
     if not exit_ok:
-        rec["error"] = f"exit {proc.returncode} != {check.get('expect_exit', 0)}; stderr: {proc.stderr.strip()[:300]}"
+        rec["error"] = f"exit {proc.returncode} != {expect_exit}; stderr: {proc.stderr.strip()[:300]}"
     parsed = None
-    if proc.stdout.strip():
+    if proc.stdout.strip() and (asserts or expect_exit == 0):
         try:
             parsed = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:

@@ -2,7 +2,7 @@
 
 Thanks for your interest in contributing! This project provides open-source **Agent Skills** for computational materials science and numerical simulation workflows. Each skill is a structured folder (SKILL.md + scripts + references) that AI agents discover by name and load on demand.
 
-Our goal is to grow from the current 23 skills across 7 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
+Our goal is to grow from the current 24 skills across 8 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
 
 All contributors are expected to follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
@@ -236,6 +236,12 @@ Before submitting your PR, verify every item:
 - [ ] All tests pass: `python -m pytest tests/ -v --tb=short`
 - [ ] Scripts compile: `python -m py_compile scripts/your_script.py`
 - [ ] (Optional) Validate with: `skills-ref validate ./skills/{category}/{skill-name}`
+
+### The website
+
+A merged skill appears on [the website](https://heshamfs.github.io/materials-simulation-skills/) on its own, with its scripts and example outputs. Two things are optional: a one-line description in `site/config.json` and a picture in `site/art.js`. To see the result, run `python tools/build_site.py` and open `site/index.html`.
+
+The website also draws a card for each skill. Add its line to the gallery in `README.md`, next to the other skills of its category.
 
 ---
 

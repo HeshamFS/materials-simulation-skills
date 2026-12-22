@@ -24,9 +24,17 @@ def select_scheme(
     alternatives: List[str] = []
     notes: List[str] = []
 
+    # Upwinding follows the direction information travels, which only an odd
+    # (advective) derivative has. Even derivatives (diffusion, biharmonic) are
+    # symmetric operators and need central or conservative-flux stencils.
+    even_derivative = order % 2 == 0
+
     if discontinuous:
         recommended.append("Finite Volume (FV) with limiter/WENO")
-        alternatives.append("Upwind FD (low order)")
+        if even_derivative:
+            alternatives.append("Central FD in conservative (flux) form")
+        else:
+            alternatives.append("Upwind FD (low order)")
         notes.append("Avoid high-order central FD near discontinuities.")
     else:
         if periodic and smooth:
@@ -34,15 +42,28 @@ def select_scheme(
             alternatives.append("High-order central FD")
         elif smooth:
             recommended.append("Central FD")
-            alternatives.append("Higher-order upwind (2nd/4th)")
+            if even_derivative:
+                alternatives.append("Higher-order central FD")
+            else:
+                alternatives.append("Higher-order upwind (2nd/4th)")
             if accuracy >= 4:
                 alternatives.append("Compact FD")
             notes.append(
-                "Run truncation_error.py to quantify the accuracy gain over 1st-order upwind."
+                "Run truncation_error.py to quantify the accuracy gain over "
+                + ("a lower-order stencil." if even_derivative else "1st-order upwind.")
             )
+        elif even_derivative:
+            recommended.append("Central FD")
+            alternatives.append("FV")
         else:
             recommended.append("Upwind FD")
             alternatives.append("FV")
+
+    if even_derivative:
+        notes.append(
+            f"Derivative order {order} is even: upwinding does not apply; "
+            "keep the stencil symmetric."
+        )
 
     if boundary:
         notes.append("Use one-sided or ghost-cell stencils at boundaries.")

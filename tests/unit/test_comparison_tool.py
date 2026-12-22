@@ -232,6 +232,45 @@ class TestComparisonToolIO(unittest.TestCase):
         self.assertEqual(result["x"], [1.0, 3.0])
         self.assertEqual(result["y"], [2.0, 4.0])
 
+    def test_load_csv_keeps_quoted_columns_aligned(self):
+        """A quoted comma, with or without a leading space, must not shift columns."""
+        filepath = os.path.join(self.temp_dir, "quoted.csv")
+        for sep in (",", ", "):
+            with self.subTest(sep=sep):
+                with open(filepath, "w") as f:
+                    f.write(sep.join(["x", "pos", "v "]) + "\n")
+                    f.write(sep.join(["0", '"0,1,0"', "1"]) + "\n")
+                    f.write(sep.join(["1", '"1,0,0"', "2"]) + "\n  \n")
+                columns = self.mod.load_csv_file(filepath)
+                self.assertEqual(columns["x"], [0.0, 1.0])
+                self.assertEqual(columns["v"], [1.0, 2.0])
+
+    def test_load_csv_keeps_missing_cells_in_place(self):
+        filepath = os.path.join(self.temp_dir, "short.csv")
+        with open(filepath, "w") as f:
+            f.write("x,v\n0,1\n1\n2,3,\n")
+        columns = self.mod.load_csv_file(filepath)
+        self.assertEqual(columns["x"], [0.0, 1.0, 2.0])
+        self.assertEqual(columns["v"], [1.0, None, 3.0])
+
+    def test_load_csv_rejects_rows_wider_than_header(self):
+        filepath = os.path.join(self.temp_dir, "wide.csv")
+        with open(filepath, "w") as f:
+            f.write("x,pos,v\n0,1,0,0,2\n")
+        with self.assertRaisesRegex(ValueError, "line 2 has 5 cells but the header has 3"):
+            self.mod.load_csv_file(filepath)
+
+    def test_require_finite_names_the_bad_sample(self):
+        self.mod.require_finite([1.0, 2], "simulation values")
+        for bad in (None, "", True, float("nan"), float("inf")):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, r"reference values\[1\]"):
+                    self.mod.require_finite([1.0, bad], "reference values")
+
+    def test_nested_values_keep_missing_samples(self):
+        values, _ = self.mod.extract_values({"values": [[1, None], [2, 3]]})
+        self.assertEqual(values, [1.0, None, 2.0, 3.0])
+
     def test_extract_values_direct(self):
         """Test extracting values directly."""
         data = {"values": [1.0, 2.0, 3.0]}

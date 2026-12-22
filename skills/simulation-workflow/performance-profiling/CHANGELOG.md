@@ -2,6 +2,14 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- `bottleneck_detector.py`: "iteration", "communication" or "equation" are no longer classified as I/O because they contain the letters "io".
+- `bottleneck_detector.py`: the advice for over-solving is to loosen the tolerance, not to tighten it.
+- `timing_analyzer.py`: reads `1.5e-3` (was 1.5) and the units ns, us, ms, s, min and h.
+- A directory passed as an input file exits 2.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added

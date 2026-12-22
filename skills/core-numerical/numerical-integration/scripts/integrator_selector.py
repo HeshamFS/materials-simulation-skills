@@ -54,14 +54,27 @@ def select_integrator(
 
     if event_detection:
         notes.append("Prefer methods with dense output for event detection.")
-        if "RK45" in recommended:
+        if stiff:
+            # Explicit methods are not an option here; stay in the stiff family.
+            if implicit_allowed or jacobian_available:
+                alternatives.append("Radau IIA (dense output)")
+            else:
+                alternatives.append("RK-Chebyshev (dense output)")
+        elif "RK45" in recommended:
             alternatives.append("RK45 (dense output)")
         else:
             alternatives.append("DOP853 (dense output)")
 
     if low_memory or dimension > 1_000_000:
-        notes.append("Large state: consider low-storage RK or linearly implicit methods.")
-        alternatives.append("Low-storage RK")
+        if stiff:
+            notes.append(
+                "Large stiff state: use matrix-free (Newton-Krylov) or linearly "
+                "implicit solves; explicit low-storage RK is stability-limited here."
+            )
+            alternatives.append("BDF with matrix-free Newton-Krylov")
+        else:
+            notes.append("Large state: consider low-storage RK or linearly implicit methods.")
+            alternatives.append("Low-storage RK")
 
     if stiff and not jacobian_available:
         notes.append("Provide Jacobian or Jacobian-vector products for efficiency.")

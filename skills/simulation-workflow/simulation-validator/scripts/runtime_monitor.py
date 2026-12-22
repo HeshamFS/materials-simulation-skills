@@ -13,20 +13,31 @@ MAX_LOG_BYTES = 500 * 1024 * 1024
 # Default dt-collapse capture. `\bdt\b` anchors the token (so "width" does not
 # false-match), and `\D*?` tolerates intervening words before the number (so
 # "dt reduced from 1e-3 to 5e-4" still parses). Matches references/log_patterns.md.
-DEFAULT_DT_PATTERN = r"\bdt\b\D*?([0-9][0-9eE+.\-]*)"
+DEFAULT_DT_PATTERN = r"\bdt\b\D*?([0-9][0-9eEdD+.\-]*)"
 
 # Dedicated adaptive-stepping rule: capture the POST-reduction ("to") value so
 # successive collapses register monotonically (e.g. "dt reduced from 1e-3 to 5e-4").
 DT_REDUCE_RE = re.compile(
-    r"\bdt\b.*?reduc\w*\s+from\s+[0-9][0-9eE+.\-]*\s+to\s+([0-9][0-9eE+.\-]*)",
+    r"\bdt\b.*?reduc\w*\s+from\s+[0-9][0-9eEdD+.\-]*\s+to\s+([0-9][0-9eEdD+.\-]*)",
     re.IGNORECASE,
 )
 
 # Left-boundary-anchored NaN/Inf/overflow scan (consistent with
 # references/log_patterns.md), avoiding domain words like "nanometer".
 NAN_INF_RE = re.compile(
-    r"(?<![A-Za-z])(?:nan(?:s)?|inf(?:inity)?|overflow)(?![A-Za-z])", re.IGNORECASE
+    r"(?<![A-Za-z])nan(?:s)?(?![A-Za-z])"
+    # "inf" is also part of norm names (L_inf, inf-norm), which are healthy output.
+    r"|(?<![A-Za-z_])inf(?:inity)?(?![A-Za-z]|[-_ ]*norm)"
+    r"|(?<![A-Za-z])overflow(?![A-Za-z])", re.IGNORECASE
 )
+
+
+def parse_number(raw: str) -> float:
+    """Parse a logged number, including Fortran exponents (1.0D-03).
+
+    Trailing punctuation from the sentence around it ("dt = 1e-3.") is dropped.
+    """
+    return float(raw.rstrip(".+-eEdD").replace("D", "e").replace("d", "e"))
 
 
 def positive_finite_float(raw: str) -> float:
@@ -56,14 +67,14 @@ def parse_log(
         res_match = res_re.search(line)
         if res_match:
             try:
-                residuals.append(float(res_match.group(1)))
+                residuals.append(parse_number(res_match.group(1)))
             except ValueError:
                 continue
         # Prefer the post-reduction ("to") value for adaptive-stepping lines.
         reduce_match = DT_REDUCE_RE.search(line)
         if reduce_match:
             try:
-                dts.append(float(reduce_match.group(1)))
+                dts.append(parse_number(reduce_match.group(1)))
                 continue
             except ValueError:
                 # Not a parseable number: fall through to the generic dt pattern.
@@ -71,7 +82,7 @@ def parse_log(
         dt_match = dt_re.search(line)
         if dt_match:
             try:
-                dts.append(float(dt_match.group(1)))
+                dts.append(parse_number(dt_match.group(1)))
             except ValueError:
                 continue
     return residuals, dts
@@ -103,6 +114,11 @@ def monitor(
             if residuals[i - 1] > 0 and residuals[i] / residuals[i - 1] > residual_growth:
                 alerts.append("Residual increased > threshold.")
                 break
+        else:
+            # No single jump, but the residual may have crept up step by step.
+            lowest = min((r for r in residuals if r > 0), default=None)
+            if lowest is not None and residuals[-1] / lowest > residual_growth:
+                alerts.append("Residual grew gradually > threshold above its minimum.")
     if dts:
         # Direction-aware: flag only an actual COLLAPSE, i.e. a later dt that
         # falls below the running maximum by more than the threshold. A healthy
@@ -130,7 +146,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--log", required=True, help="Path to log file")
     parser.add_argument(
         "--residual-pattern",
-        default=r"residual[^0-9eE+\-]*([0-9][0-9eE+\.-]*)",
+        default=r"residual[^0-9eE+\-]*([0-9][0-9eEdD+\.-]*)",
         help="Regex to capture residual value",
     )
     parser.add_argument(
@@ -164,7 +180,7 @@ def main() -> None:
                 file=sys.stderr,
             )
             sys.exit(2)
-        with open(args.log, "r", encoding="utf-8") as handle:
+        with open(args.log, "r", encoding="utf-8", errors="replace") as handle:
             text = handle.read()
         residuals, dts = parse_log(text, args.residual_pattern, args.dt_pattern)
         has_nan_inf = scan_nan_inf(text)

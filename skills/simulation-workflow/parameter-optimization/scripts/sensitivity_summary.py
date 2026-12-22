@@ -46,9 +46,12 @@ def parse_names(raw: str, count: int) -> List[str]:
 
 
 def summarize(scores: List[float], names: List[str]) -> Dict[str, object]:
-    ranking = sorted(zip(names, scores), key=lambda x: x[1], reverse=True)
+    # Influence is the size of the effect; the sign only gives its direction.
+    ranking = sorted(zip(names, scores), key=lambda x: abs(x[1]), reverse=True)
     notes = []
-    if ranking and ranking[0][1] < 0.1:
+    if any(s < 0 for s in scores):
+        notes.append("Ranked by magnitude; a negative score lowers the output.")
+    if ranking and abs(ranking[0][1]) < 0.1:
         notes.append("All sensitivities are low; consider alternative outputs.")
     return {"ranking": ranking, "notes": notes}
 

@@ -17,7 +17,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   standards:
     - "W3C OWL 2 Web Ontology Language; RDF Schema (RDFS) and XSD datatypes"
     - "W3C SKOS Simple Knowledge Organization System (skos:definition / preferred labels)"
@@ -221,19 +221,18 @@ Before presenting any class, property, or relationship as fact, confirm and reco
 
 ### File Access
 - `class_browser.py` and `property_lookup.py` read pre-processed JSON summary files from the `references/` directory (read-only)
-- `owl_parser.py` reads a single OWL/XML file from a local path or HTTPS URL; remote fetches have a 30-second timeout
-- `ontology_summarizer.py` writes a single JSON summary file to the path specified by `--output`
-- No scripts modify or delete existing files
+- `owl_parser.py` reads a single OWL/XML file (max 50 MB) from a local path or public HTTPS URL; remote fetches enforce a 30-second timeout and re-validate redirects
+- `ontology_summarizer.py` writes (or overwrites) a single JSON summary file at the path specified by `--output`
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, reference files, and ontology summaries
-- **Bash**: Used to execute the four Python scripts (`owl_parser.py`, `ontology_summarizer.py`, `class_browser.py`, `property_lookup.py`) with explicit argument lists; URL fetching is contained within the Python scripts with timeout limits
+- **Bash**: Used to execute the four Python scripts (`owl_parser.py`, `ontology_summarizer.py`, `class_browser.py`, `property_lookup.py`) with explicit argument lists; URL fetching is contained within the Python scripts with timeout and size limits
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
 - All subprocess calls use explicit argument lists (no `shell=True`)
-- OWL/XML parsing uses Python's `xml.etree.ElementTree` which does not resolve external entities by default, mitigating XXE attacks
-- Remote URL fetching is limited to HTTPS with a 30-second timeout to prevent abuse
+- OWL/XML parsing enforces a 50 MB size cap, rejects external (`SYSTEM`/`PUBLIC`) and nested XML entity declarations (mitigating XXE and Billion Laughs DoS), and guards class hierarchy traversal against cycles
+- Remote URL fetching allows only `https://`, blocks loopback/private/link-local/reserved IPs (including across redirects), and enforces a 30-second timeout
 - Search results are capped in count to prevent output flooding
 
 ## Limitations
@@ -257,6 +256,7 @@ Before presenting any class, property, or relationship as fact, confirm and reco
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-22 | 1.2.3 | Read restrictions, OBO definitions, union domains and labels from OWL files. |
 | 2026-06-24 | 1.2.2 | Added a Verification checklist (evidence-based, tied to canonical-label resolution, recorded domain/range, union domains, search relevance, registry keys, and summary provenance) and a Common pitfalls & rationalizations table. |
 | 2026-06-23 | 1.2.0 | Fixed property_lookup `--class` to resolve canonical labels (spaceless names like `UnitCell` now match), made class/property domain matching consistent across tools, enforced documented security controls (safe-character pattern, length caps, search-result caps, HTTPS-only URLs), corrected union-domain doc example and eval assertions, scoped description to CMSO/ASMO. |
 | 2026-02-25 | 1.0 | Initial release with CMSO support |

@@ -50,8 +50,8 @@ def main() -> int:
         return 0
 
     MARKET_PATH.parent.mkdir(parents=True, exist_ok=True)
-    INDEX_PATH.write_text(index_text, encoding="utf-8")
-    MARKET_PATH.write_text(market_text, encoding="utf-8")
+    INDEX_PATH.write_text(index_text, encoding="utf-8", newline="\n")
+    MARKET_PATH.write_text(market_text, encoding="utf-8", newline="\n")
     s = index["summary"]
     print(f"Wrote {INDEX_PATH.name}: {s['skills']} skills, {s['scripts']} scripts, "
           f"{s['deterministic_checks']} deterministic checks, "

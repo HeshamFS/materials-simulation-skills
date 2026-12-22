@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .eval_runner import run_eval_checks
+from .scientific_explanations import TOOLS as EXPLAIN_TOOLS, explain as explain_tool_output
 from .skill_index import build_index, resolve_bundle
 from .skill_utils import (
     collect_metrics,
@@ -22,7 +23,7 @@ def _print_json(payload: object) -> None:
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     records = load_skill_records(root)
     payload = [
         {
@@ -57,7 +58,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 def _cmd_eval(args: argparse.Namespace) -> int:
     root = find_repo_root(Path.cwd())
-    result = run_eval_checks(root, skill_name=args.skill)
+    result = run_eval_checks(root, skill_name=args.skill, max_workers=args.workers)
     if args.json:
         _print_json(result)
         return 0 if result["ok"] else 1
@@ -92,15 +93,16 @@ def _cmd_metrics(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    cwd = Path.cwd()
+    root = find_repo_root(cwd, own_checkout_only=True)
     script_args = list(args.script_args)
     if script_args and script_args[0] == "--":
         script_args = script_args[1:]
-    return run_skill_script(root, args.skill_name, args.script_name, script_args)
+    return run_skill_script(root, args.skill_name, args.script_name, script_args, cwd=cwd)
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     index = build_index(root)
     if args.json:
         _print_json(index)
@@ -113,7 +115,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
 
 
 def _cmd_bundles(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    root = find_repo_root(Path.cwd(), own_checkout_only=True)
     bundles = build_index(root)["bundles"]
     if args.json:
         _print_json(bundles)
@@ -124,7 +126,8 @@ def _cmd_bundles(args: argparse.Namespace) -> int:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
-    root = find_repo_root(Path.cwd())
+    cwd = Path.cwd()
+    root = find_repo_root(cwd, own_checkout_only=True)
     bundle_skills = resolve_bundle(root, args.bundle) if args.bundle else None
     installed = install_skills(
         root=root,
@@ -135,12 +138,20 @@ def _cmd_install(args: argparse.Namespace) -> int:
         dest=Path(args.dest) if args.dest else None,
         force=args.force,
         bundle_skills=bundle_skills,
+        project_root=cwd,
     )
     if args.json:
         _print_json({"installed": [str(path) for path in installed]})
     else:
         for path in installed:
             print(path)
+    return 0
+
+
+def _cmd_explain(args: argparse.Namespace) -> int:
+    payload = json.load(sys.stdin)
+    result = explain_tool_output(args.tool, payload)
+    print(json.dumps(result, indent=2, allow_nan=False))
     return 0
 
 
@@ -163,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     eval_parser = sub.add_parser("eval", help="Run deterministic script_checks from skill evals")
     eval_parser.add_argument("--skill", help="Evaluate one skill by name")
+    eval_parser.add_argument("--workers", type=int, default=None, help="Parallel skill workers (default: auto)")
     eval_parser.add_argument("--json", action="store_true", help="Emit JSON")
     eval_parser.set_defaults(func=_cmd_eval)
 
@@ -187,13 +199,18 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
     )
     install_parser.add_argument("--scope", choices=["user", "project"], default="user")
-    install_parser.add_argument("--skill", help="Skill name to install")
-    install_parser.add_argument("--bundle", help="Bundle name to install (see `mss bundles`)")
-    install_parser.add_argument("--all", action="store_true", help="Install all skills")
+    target_group = install_parser.add_mutually_exclusive_group(required=True)
+    target_group.add_argument("--skill", help="Skill name to install")
+    target_group.add_argument("--bundle", help="Bundle name to install (see `mss bundles`)")
+    target_group.add_argument("--all", action="store_true", help="Install all skills")
     install_parser.add_argument("--dest", help="Override destination directory")
     install_parser.add_argument("--force", action="store_true", help="Replace existing destination")
     install_parser.add_argument("--json", action="store_true", help="Emit JSON")
     install_parser.set_defaults(func=_cmd_install)
+
+    explain_parser = sub.add_parser("explain", help="Render deterministic explanation from trusted tool JSON on stdin")
+    explain_parser.add_argument("--tool", choices=EXPLAIN_TOOLS, required=True)
+    explain_parser.set_defaults(func=_cmd_explain)
     return parser
 
 

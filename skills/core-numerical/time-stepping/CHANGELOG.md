@@ -2,6 +2,13 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `output_schedule.py`: the end-point tolerance is relative to one interval. Before, nanosecond schedules had their last output moved to `t_end` and very long runs got outputs after `t_end`.
+- `output_schedule.py`: new `truncated` and `warnings` fields when `--max-outputs` cuts the schedule.
+- `checkpoint_planner.py`: the checkpoint count is exact for exact multiples (0.3 / 0.1 gave 2).
+
 ## [1.2.3] - 2026-10-19
 
 ### Added

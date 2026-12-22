@@ -10,13 +10,13 @@ description: >
   iterations, choosing a preconditioner for SPD or nonsymmetric systems, or
   investigating ill-conditioning, even if the user only says "my solver is
   slow" or "GMRES won't converge."
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Bash, Write, Grep, Glob
 metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.3"
-  security_tier: medium
+  version: "1.2.4"
+  security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
@@ -220,14 +220,14 @@ Do not trust a solve until each of these is satisfied with a recorded value, not
 
 ### Tool Restrictions
 - **Read**: Used to inspect script source, references, and matrix files
+- **Bash**: Used to execute the skill's reviewed Python scripts in `scripts/` with explicit argument lists
 - **Write**: Used to save analysis results or solver recommendations; writes are scoped to the user's working directory
 - **Grep/Glob**: Used to locate relevant files and search references
-- The skill's `allowed-tools` excludes `Bash` to prevent the agent from executing arbitrary commands when processing untrusted matrix files or numeric inputs
 
 ### Safety Measures
 - No `eval()`, `exec()`, or dynamic code generation
-- All subprocess calls use explicit argument lists (no `shell=True`)
-- Reduced tool surface (no Bash) limits the agent to read/write operations only
+- Scripts never spawn shell commands (`shell=True` is never used)
+- `Bash` usage is scoped to invoking the bundled Python CLI scripts with validated flags
 - JSON output mode produces structured, parseable results without shell-interpretable content
 
 ## Limitations
@@ -245,6 +245,7 @@ Do not trust a solve until each of these is satisfied with a recorded value, not
 
 ## Version History
 
+- **v1.2.4** (2026-12-22): Support rectangular matrices and separate divergence from stagnation.
 - **v1.2.3** (2026-10-19): Compute Euclidean residual norms without avoidable squaring overflow or underflow.
 
 - **v1.2.0** (2026-06-23): Fixed asymptotic stagnation detection, dense-feasibility solver gating, saddle-point/small-dense direct-solver routing, equilibrating two-sided scaling, CG iteration-bound table, and doc/eval consistency

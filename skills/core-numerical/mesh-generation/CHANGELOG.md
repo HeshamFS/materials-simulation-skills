@@ -2,6 +2,11 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- `mesh_quality.py`: exit 2 instead of `Infinity` in the JSON output for an aspect ratio outside the floating-point range.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added

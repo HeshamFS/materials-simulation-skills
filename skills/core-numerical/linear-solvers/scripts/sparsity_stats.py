@@ -55,7 +55,9 @@ def compute_stats(matrix: np.ndarray, symmetry_tol: float) -> dict:
     else:
         bandwidth = 0
 
-    symmetric = bool(np.allclose(matrix, matrix.T, atol=symmetry_tol, rtol=0.0))
+    # A rectangular matrix is never symmetric (and cannot be compared with its
+    # transpose element by element).
+    symmetric = m == n and bool(np.allclose(matrix, matrix.T, atol=symmetry_tol, rtol=0.0))
     return {
         "shape": [m, n],
         "nnz": nnz,
@@ -88,14 +90,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if not os.path.exists(args.matrix):
+    if not os.path.isfile(args.matrix):
         print(f"Matrix not found: {args.matrix}", file=sys.stderr)
         sys.exit(2)
 
     try:
         matrix = load_matrix(args.matrix, args.delimiter)
         results = compute_stats(matrix, args.symmetry_tol)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(2)
 

@@ -56,14 +56,88 @@ class TestSpecNameRule(unittest.TestCase):
 
 
 class TestValidatorCatchesViolations(unittest.TestCase):
-    """The validator must flag a skill whose Security section lacks a subsection."""
+    """The validator must flag broken Security sections, missing Bash, and tier mismatches."""
+
+    def _make_fake_repo(self, tmp: str, skill_md: str, with_script: bool = True):
+        from pathlib import Path
+        root = Path(tmp)
+        (root / "pyproject.toml").write_text("[project]\nname='tmp'\n", encoding="utf-8")
+        sdir = root / "skills" / "test-cat" / "demo-skill"
+        (sdir / "scripts").mkdir(parents=True)
+        (sdir / "evals").mkdir(parents=True)
+        (sdir / "SKILL.md").write_text(skill_md, encoding="utf-8")
+        (sdir / "CHANGELOG.md").write_text("# Changelog\n## 1.0.0\n", encoding="utf-8")
+        (sdir / "evals" / "evals.json").write_text(
+            '{"evals":[{"id":1,"assertions":["a"]},{"id":2,"assertions":["b"]},{"id":3,"assertions":["c"]}]}',
+            encoding="utf-8",
+        )
+        if with_script:
+            (sdir / "scripts" / "demo.py").write_text(
+                "import argparse\nif __name__ == '__main__':\n    p = argparse.ArgumentParser(); p.add_argument('--json')\n",
+                encoding="utf-8",
+            )
+        return root
 
     def test_missing_subsection_is_an_error(self):
-        # Validate a known-good skill, then confirm the subsection check is wired
-        # by asserting the constant is non-empty and the rule is applied repo-wide.
-        result = validate_skills(find_repo_root(), skill_name="numerical-stability")
-        self.assertTrue(result["ok"], msg=result["errors"])
-        self.assertEqual(len(SECURITY_SUBSECTIONS), 4)
+        import tempfile
+        skill_md = (
+            "---\nname: demo-skill\ndescription: Demo.\nallowed-tools: Read, Bash\n"
+            "metadata:\n  security_tier: high\n  standards:\n    - Standard A\n---\n"
+            "## Verification checklist\n## Common pitfalls\n## Security\n### Input Validation\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fake_repo(tmp, skill_md)
+            result = validate_skills(root, skill_name="demo-skill")
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("File Access" in e for e in result["errors"]))
+
+    def test_script_bearing_skill_without_bash_is_rejected(self):
+        import tempfile
+        skill_md = (
+            "---\nname: demo-skill\ndescription: Demo.\nallowed-tools: Read, Write\n"
+            "metadata:\n  security_tier: medium\n  standards:\n    - Standard A\n---\n"
+            "## Verification checklist\n## Common pitfalls\n## Security\n"
+            "### Input Validation\n### File Access\n### Tool Restrictions\n### Safety Measures\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fake_repo(tmp, skill_md, with_script=True)
+            result = validate_skills(root, skill_name="demo-skill")
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("does not include 'Bash'" in e for e in result["errors"]))
+
+    def test_security_tier_mismatch_is_rejected(self):
+        import tempfile
+        skill_md = (
+            "---\nname: demo-skill\ndescription: Demo.\nallowed-tools:\n  - Bash\n  - Read\n"
+            "metadata:\n  security_tier: low\n  standards:\n    - Standard A\n---\n"
+            "## Verification checklist\n## Common pitfalls\n## Security\n"
+            "### Input Validation\n### File Access\n### Tool Restrictions\n### Safety Measures\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fake_repo(tmp, skill_md, with_script=True)
+            result = validate_skills(root, skill_name="demo-skill")
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("does not match allowed-tools" in e for e in result["errors"]))
+
+    def test_block_style_allowed_tools_parses(self):
+        from materials_simulation_skills.skill_utils import frontmatter_allowed_tools
+        sdir = find_repo_root() / "skills" / "core-numerical" / "convergence-study"
+        self.assertEqual(frontmatter_allowed_tools(sdir), ["Bash", "Read"])
+
+    def test_unknown_and_self_depends_on_are_rejected(self):
+        import tempfile
+        for dep in ("nonexistent-skill", "demo-skill"):
+            skill_md = (
+                "---\nname: demo-skill\ndescription: Demo.\nallowed-tools: Read, Bash\n"
+                f"metadata:\n  security_tier: high\n  standards:\n    - Standard A\n  depends_on:\n    - {dep}\n---\n"
+                "## Verification checklist\n## Common pitfalls\n## Security\n"
+                "### Input Validation\n### File Access\n### Tool Restrictions\n### Safety Measures\n"
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                root = self._make_fake_repo(tmp, skill_md, with_script=True)
+                result = validate_skills(root, skill_name="demo-skill")
+                self.assertFalse(result["ok"], msg=f"expected failure for depends_on={dep}")
+                self.assertTrue(any("depends_on" in e for e in result["errors"]))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Materials Simulation Skills</title>
+  <meta name="description" content="Tested Python tools for computational materials science that your AI coding agent can run. Browse the skills, see real commands and outputs, and install them.">
+  <link rel="canonical" href="https://heshamfs.github.io/materials-simulation-skills/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Materials Simulation Skills">
+  <meta property="og:description" content="Tested Python tools for computational materials science that your AI coding agent can run.">
+  <meta property="og:url" content="https://heshamfs.github.io/materials-simulation-skills/">
+  <meta property="og:image" content="https://heshamfs.github.io/materials-simulation-skills/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./art.js"></script>
+  <script defer src="./lattice.js"></script>
+  <script defer src="./check.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <noscript><p style="padding:24px">This page needs JavaScript. Every skill is also listed <a href="https://github.com/HeshamFS/materials-simulation-skills">on GitHub</a>.</p></noscript>
+  <a class="skip" href="#library">Skip to the skill library</a>
+  <header id="bar">
+    <div class="wrap">
+      <a href="#top" class="brand" aria-label="Materials Simulation Skills, home"><img src="./mark.svg" alt="" width="30" height="34"><span>Materials Simulation Skills</span><span class="short">MSS</span></a>
+      <nav id="navigation" aria-label="Main">
+        <a href="#library">Skill library</a>
+        <a href="#how">How it works</a>
+        <a href="#roadmap">Roadmap</a>
+        <a data-github href="#">GitHub</a>
+        <a href="https://pypi.org/project/materials-simulation-skills/">PyPI</a>
+      </nav>
+      <a class="button primary small" href="#install">Install</a>
+      <button id="menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Menu" data-icon="menu"></button>
+    </div>
+  </header>
+
+  <main id="home">
+    <section class="hero" id="top" aria-labelledby="title">
+      <div class="wrap">
+        <div class="intro">
+          <h1 id="title" tabindex="-1">Materials Simulation <span>Skills</span></h1>
+          <p>Give your AI coding agent tested Python tools for computational materials science. Ask in plain language and get results you can verify.</p>
+          <div class="command" id="quick"></div>
+          <div class="actions">
+            <a class="button primary" href="#library">Browse the library</a>
+            <a class="button secondary" href="#install">Choose your agent</a>
+          </div>
+          <ul id="metrics"></ul>
+        </div>
+        <figure>
+          <canvas id="crystal" tabindex="0" role="application"></canvas>
+          <div class="lab">
+            <div id="structures" role="group" aria-label="Crystal structure"></div>
+            <div class="readout">
+              <label for="heat">Thermal motion<input type="range" id="heat" min="0" max="100" value="0"></label>
+              <div><span id="pairs-label">Distances between these atoms</span><canvas id="pairs" role="img" aria-labelledby="pairs-label"></canvas></div>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="library" class="wrap" aria-labelledby="library-title">
+      <div class="tools">
+        <h2 id="library-title">Skill library</h2>
+        <label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="Search by method, problem or script" aria-label="Search skills" autocomplete="off" aria-keyshortcuts="/"><kbd>/</kbd></label>
+        <div class="views" role="group" aria-label="Layout">
+          <button type="button" aria-pressed="true" aria-label="Grid" data-icon="grid"></button>
+          <button type="button" aria-pressed="false" aria-label="List" data-icon="list"></button>
+        </div>
+      </div>
+      <div id="categories" role="group" aria-label="Category"></div>
+      <p class="sr" id="count" aria-live="polite"></p>
+      <div id="results"></div>
+      <div id="empty" hidden>
+        <h3>No skill matches that yet</h3>
+        <p>Try a broader word, or suggest the skill you need.</p>
+        <div class="actions"><button type="button" class="button primary" id="clear">Clear the search</button><a class="button secondary" data-request href="#">Request a skill</a></div>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="lead">
+          <h2 id="how-title">Ask a question. Get a checked answer.</h2>
+          <p>A skill is a folder of instructions and tested scripts. Your agent picks the right one and runs it, so the answer comes from code you can run again. Move the sliders to try one.</p>
+        </div>
+        <div id="live">
+          <ol>
+            <li><h3>You ask</h3><p id="ask"></p></li>
+            <li><h3>Your agent runs the skill</h3><div class="command"><code id="ran"></code><button type="button" class="copy" aria-label="Copy command"></button></div></li>
+            <li><h3>You get the answer</h3><p id="verdict" aria-live="polite"></p></li>
+          </ol>
+          <div class="proof">
+            <div class="proof-top"><h3>The same case, solved here</h3><button type="button" id="replay"><span data-icon="play"></span>Play</button></div>
+            <svg id="wave" viewBox="0 0 720 380" role="img" aria-label="A square pulse carried by the flow. The exact pulse is dashed, the computed one is solid."></svg>
+            <p class="key"><span class="k-exact">Exact pulse</span><span class="k-computed">Computed pulse</span><span>Largest value <b id="peak"></b> after <b id="steps"></b> steps</span></p>
+            <div class="controls">
+              <label for="step"><span>Time step <output id="step-out" for="step"></output></span><input type="range" id="step" min="1" max="10" step="0.25" value="6"></label>
+              <label for="speed"><span>Flow speed <output id="speed-out" for="speed"></output></span><input type="range" id="speed" min="0.5" max="4" step="0.25" value="2"></label>
+              <fieldset><legend>Grid spacing</legend><div class="segment">
+                <label><input type="radio" name="cell" id="cell-5" value="5"><span>5 mm</span></label><label><input type="radio" name="cell" id="cell-10" value="10" checked><span>10 mm</span></label><label><input type="radio" name="cell" id="cell-20" value="20"><span>20 mm</span></label>
+              </div></fieldset>
+            </div>
+          </div>
+        </div>
+        <p class="foot">First-order upwind scheme on a one-metre periodic domain. The answer uses the same arithmetic as <a href="#skill-numerical-stability">cfl_checker.py</a>.</p>
+      </div>
+    </section>
+
+    <section id="roadmap" class="wrap" aria-labelledby="road-title">
+      <div class="lead"><h2 id="road-title">What comes next</h2><p>Every planned skill is an open issue. Pick one up, or ask for something that is missing.</p><a class="button secondary" data-request href="#">Request a skill</a></div>
+      <div id="planned"></div>
+    </section>
+  </main>
+
+  <main id="page" hidden></main>
+
+  <footer>
+    <div class="wrap">
+      <div class="close"><h2>Put them to work</h2><div class="command" id="closing"></div></div>
+      <div class="links">
+        <p>Built by <a href="https://github.com/HeshamFS">Hesham Salama</a> and <a data-contributors href="#">contributors</a>. Open source under Apache-2.0.</p>
+        <a data-github href="#">GitHub</a><a href="https://pypi.org/project/materials-simulation-skills/">PyPI</a><a data-releases href="#">Releases</a><a data-contribute href="#">Contribute</a>
+      </div>
+    </div>
+  </footer>
+  <div id="toast" role="status"></div>
+</body>
+</html>

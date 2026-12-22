@@ -198,6 +198,29 @@ class TestReportGenerator(unittest.TestCase):
         result = self.mod.analyze_history_files(self.results_dir, ["history.json"])
         self.assertIn("residual", result["quantities"])
 
+    def test_analyze_history_does_not_call_a_nan_or_missing_ending_converged(self):
+        plateau = [1.0, 0.1] + [1e-3] * 11
+        for bad in (float("nan"), float("inf"), None):
+            for tail in (0, 3):
+                with self.subTest(bad=bad, tail=tail):
+                    history = plateau + [bad] + [1e-3] * tail
+                    self._create_field_file("history.json", {"residual": history})
+                    result = self.mod.analyze_history_files(self.results_dir, ["history.json"])
+                    residual = result["convergence"]["residual"]
+                    self.assertIs(residual["converged"], False)
+                    self.assertEqual(residual["invalid_samples"], 1)
+
+    def test_analyze_history_short_run_ending_in_nan_is_not_converged(self):
+        self._create_field_file("history.json", {"residual": [1.0, 0.1, float("nan")]})
+        result = self.mod.analyze_history_files(self.results_dir, ["history.json"])
+        self.assertIs(result["convergence"]["residual"]["converged"], False)
+
+    def test_analyze_history_complete_run_is_unchanged(self):
+        self._create_field_file("history.json", {"residual": [1.0, 0.1] + [1e-7] * 11})
+        result = self.mod.analyze_history_files(self.results_dir, ["history.json"])
+        self.assertIs(result["convergence"]["residual"]["converged"], True)
+        self.assertNotIn("invalid_samples", result["convergence"]["residual"])
+
     def test_flatten_list_1d(self):
         """Test flattening 1D list."""
         result = self.mod.flatten_list([1, 2, 3])

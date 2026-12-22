@@ -28,14 +28,36 @@ class SkillRecord:
     category: str
     path: Path
     description: str
+    depends_on: tuple[str, ...] = ()
 
 
-def find_repo_root(start: Path | None = None) -> Path:
-    """Find a repository root containing the skills directory."""
+_PROJECT_NAME_RE = re.compile(r"^name\s*=\s*[\"']materials-simulation-skills[\"']", re.M)
+
+
+def _is_this_project(candidate: Path) -> bool:
+    """True if the directory is a checkout of materials-simulation-skills itself."""
+    try:
+        text = (candidate / "pyproject.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(_PROJECT_NAME_RE.search(text))
+
+
+def find_repo_root(start: Path | None = None, own_checkout_only: bool = False) -> Path:
+    """Find a repository or installed package root containing the skills directory.
+
+    With ``own_checkout_only`` the search around ``start`` accepts only a checkout
+    of this project. ``mss list/run/install`` use it so that running them inside
+    some other project that happens to have a ``skills/`` folder still serves the
+    bundled skills.
+    """
     start = (start or Path.cwd()).resolve()
     candidates = [start, *start.parents]
-    package_root = Path(__file__).resolve().parents[1]
-    candidates.extend([package_root, *package_root.parents])
+    if own_checkout_only:
+        candidates = [c for c in candidates if _is_this_project(c)]
+    package_dir = Path(__file__).resolve().parent
+    package_root = package_dir.parent
+    candidates.extend([package_dir / "_bundled", package_root, *package_root.parents])
     for candidate in candidates:
         skills_dir = candidate / SKILL_ROOT
         if skills_dir.is_dir() and ((candidate / "pyproject.toml").exists() or (skills_dir / "__init__.py").exists()):
@@ -84,25 +106,67 @@ def _parse_frontmatter(path: Path) -> dict[str, Any]:
     return parsed
 
 
-def frontmatter_standards(skill_dir: Path) -> list[str]:
-    """Extract the ``metadata.standards`` list from a SKILL.md (no YAML dependency).
+def frontmatter_allowed_tools(skill_dir: Path) -> list[str]:
+    """Extract ``allowed-tools`` from SKILL.md frontmatter (inline or YAML block list)."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
+    lines = fm.splitlines()
+    for idx, line in enumerate(lines):
+        if not line.startswith("allowed-tools:"):
+            continue
+        rest = line.split(":", 1)[1].strip()
+        if rest:
+            if rest.startswith("[") and rest.endswith("]"):
+                rest = rest[1:-1]
+            # Support comma-separated ("Read, Bash") and space-separated ("Read Bash")
+            raw_tokens = rest.split(",") if "," in rest else rest.split()
+            return [t.strip().strip('"').strip("'") for t in raw_tokens if t.strip().strip('"').strip("'")]
+        out: list[str] = []
+        for next_line in lines[idx + 1 :]:
+            item = re.match(r"^\s+-\s*(.+?)\s*$", next_line)
+            if item:
+                val = item.group(1).strip().strip('"').strip("'")
+                if val:
+                    out.append(val)
+            elif next_line.strip():
+                break
+        return out
+    return []
 
-    Supports block style (``standards:`` then ``- item`` lines) and inline flow
-    style (``standards: ["a", "b"]``). Returns [] if absent.
-    """
-    text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
-    fm = text.split("\n---\n", 1)[0]
+
+def frontmatter_security_tier(skill_dir: Path) -> str:
+    """Extract ``metadata.security_tier`` from SKILL.md frontmatter."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
+    for line in fm.splitlines():
+        m = re.match(r"^\s+security_tier:\s*(.+?)\s*$", line)
+        if m:
+            return m.group(1).strip().strip('"').strip("'").lower()
+    return ""
+
+
+def expected_security_tier(allowed_tools: list[str]) -> str:
+    """Derive the protocol security tier from a skill's allowed-tools list."""
+    tools = set(allowed_tools)
+    if "Bash" in tools:
+        return "high"
+    if "Write" in tools:
+        return "medium"
+    return "low"
+
+
+def _frontmatter_list(skill_dir: Path, key: str) -> list[str]:
+    """Extract a YAML list under ``metadata.<key>`` (inline flow or block style)."""
+    fm = _frontmatter_text(skill_dir / "SKILL.md")
     out: list[str] = []
     in_block = False
     for line in fm.splitlines():
-        flow = re.match(r"^\s*standards:\s*\[(.+)\]\s*$", line)
+        flow = re.match(rf"^\s*{re.escape(key)}:\s*\[(.*)\]\s*$", line)
         if flow:
             for item in flow.group(1).split(","):
                 item = item.strip().strip('"').strip("'")
                 if item:
                     out.append(item)
             return out
-        if re.match(r"^\s*standards:\s*$", line):
+        if re.match(rf"^\s*{re.escape(key)}:\s*$", line):
             in_block = True
             continue
         if in_block:
@@ -112,6 +176,20 @@ def frontmatter_standards(skill_dir: Path) -> list[str]:
             elif line.strip():
                 break
     return out
+
+
+def frontmatter_standards(skill_dir: Path) -> list[str]:
+    """Extract the ``metadata.standards`` list from a SKILL.md (no YAML dependency).
+
+    Supports block style (``standards:`` then ``- item`` lines) and inline flow
+    style (``standards: ["a", "b"]``). Returns [] if absent.
+    """
+    return _frontmatter_list(skill_dir, "standards")
+
+
+def frontmatter_depends_on(skill_dir: Path) -> list[str]:
+    """Extract the ``metadata.depends_on`` list of sibling skill names."""
+    return _frontmatter_list(skill_dir, "depends_on")
 
 
 def load_skill_records(root: Path | None = None) -> list[SkillRecord]:
@@ -129,6 +207,7 @@ def load_skill_records(root: Path | None = None) -> list[SkillRecord]:
                 category=category,
                 path=skill_dir,
                 description=str(frontmatter.get("description", "")),
+                depends_on=tuple(frontmatter_depends_on(skill_dir)),
             )
         )
     return records
@@ -189,8 +268,10 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
     root = find_repo_root(root)
     errors: list[str] = []
     warnings: list[str] = []
+    all_skill_dirs = iter_skill_dirs(root)
+    known_skill_names = {d.name for d in all_skill_dirs}
     selected = []
-    for skill_dir in iter_skill_dirs(root):
+    for skill_dir in all_skill_dirs:
         if skill_name and skill_dir.name != skill_name:
             continue
         selected.append(skill_dir)
@@ -223,6 +304,11 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
                 f"{rel}/SKILL.md: missing metadata.standards "
                 f"(cite the authoritative standard(s)/reference(s) the skill is grounded in)"
             )
+        for dep in frontmatter_depends_on(skill_dir):
+            if dep == name or dep == skill_dir.name:
+                errors.append(f"{rel}/SKILL.md: metadata.depends_on cannot reference itself ({dep!r})")
+            elif dep not in known_skill_names:
+                errors.append(f"{rel}/SKILL.md: metadata.depends_on references unknown skill {dep!r}")
 
         content = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
         if "## Security" not in content:
@@ -254,7 +340,24 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
                 errors.append(f"{rel}/evals/evals.json: invalid JSON: {exc}")
 
         script_dir = skill_dir / "scripts"
-        for script in sorted(script_dir.glob("*.py")):
+        scripts = sorted(script_dir.glob("*.py")) if script_dir.is_dir() else []
+        allowed_tools = frontmatter_allowed_tools(skill_dir)
+        declared_tier = frontmatter_security_tier(skill_dir)
+        if not allowed_tools:
+            errors.append(f"{rel}/SKILL.md: missing or empty allowed-tools")
+        if scripts and "Bash" not in allowed_tools:
+            errors.append(
+                f"{rel}/SKILL.md: skill ships {len(scripts)} script(s) under scripts/ "
+                f"but allowed-tools ({allowed_tools}) does not include 'Bash'"
+            )
+        if declared_tier:
+            want_tier = expected_security_tier(allowed_tools)
+            if declared_tier != want_tier:
+                errors.append(
+                    f"{rel}/SKILL.md: security_tier={declared_tier!r} does not match "
+                    f"allowed-tools={allowed_tools} (expected {want_tier!r})"
+                )
+        for script in scripts:
             text = script.read_text(encoding="utf-8")
             script_rel = script.relative_to(root).as_posix()
             if "argparse" not in text:
@@ -271,13 +374,34 @@ def validate_skills(root: Path | None = None, skill_name: str | None = None) -> 
     return {"ok": not errors, "errors": errors, "warnings": warnings, "summary": metrics}
 
 
-def run_skill_script(root: Path, skill_name: str, script_name: str, script_args: list[str]) -> int:
+_INSTALL_IGNORE = shutil.ignore_patterns(
+    "__pycache__", "*.pyc", "*.pyo", ".DS_Store", "Thumbs.db", "scratch",
+)
+
+
+def run_skill_script(
+    root: Path,
+    skill_name: str,
+    script_name: str,
+    script_args: list[str],
+    cwd: Path | None = None,
+) -> int:
     record = find_skill(root, skill_name)
     safe_script = script_name if script_name.endswith(".py") else f"{script_name}.py"
-    script_path = record.path / "scripts" / safe_script
-    if not script_path.exists():
+    if (
+        not script_name
+        or "/" in safe_script
+        or "\\" in safe_script
+        or Path(safe_script).name != safe_script
+    ):
+        raise ValueError(f"Invalid script name: {script_name!r}")
+    scripts_dir = (record.path / "scripts").resolve()
+    script_path = (scripts_dir / safe_script).resolve()
+    if not script_path.is_relative_to(scripts_dir):
+        raise ValueError(f"Script path escapes skill scripts directory: {script_name!r}")
+    if not script_path.is_file():
         raise FileNotFoundError(f"Script not found for {skill_name}: {safe_script}")
-    return subprocess.call([sys.executable, str(script_path), *script_args], cwd=root)
+    return subprocess.call([sys.executable, str(script_path), *script_args], cwd=cwd or Path.cwd())
 
 
 def default_install_dir(agent: str, scope: str, root: Path) -> Path:
@@ -311,6 +435,29 @@ def default_install_dir(agent: str, scope: str, root: Path) -> Path:
     return mapping[agent]
 
 
+def resolve_skill_dependencies(
+    root: Path, requested: list[SkillRecord],
+) -> list[SkillRecord]:
+    """Expand requested skills with their transitive ``depends_on`` skills (cycle-safe)."""
+    by_name = {r.name: r for r in load_skill_records(root)}
+    ordered: list[SkillRecord] = []
+    visited: set[str] = set()
+
+    def _visit(record: SkillRecord) -> None:
+        if record.name in visited:
+            return
+        visited.add(record.name)
+        for dep_name in record.depends_on:
+            if dep_name not in by_name:
+                raise KeyError(f"Unknown skill dependency {dep_name!r} required by {record.name!r}")
+            _visit(by_name[dep_name])
+        ordered.append(record)
+
+    for rec in requested:
+        _visit(rec)
+    return ordered
+
+
 def install_skills(
     root: Path,
     agent: str,
@@ -320,26 +467,43 @@ def install_skills(
     dest: Path | None,
     force: bool,
     bundle_skills: list[str] | None = None,
+    project_root: Path | None = None,
 ) -> list[Path]:
-    if not install_all and not skill_name and not bundle_skills:
+    selected_modes = sum([bool(install_all), bool(skill_name), bool(bundle_skills)])
+    if selected_modes == 0:
         raise ValueError("Pass --skill NAME, --bundle NAME, or --all")
-    target_root = (dest or default_install_dir(agent, scope, root)).expanduser().resolve()
+    if selected_modes > 1:
+        raise ValueError("Pass only one of --skill, --bundle, or --all")
+    target_base = project_root if project_root is not None else root
+    target_root = (dest or default_install_dir(agent, scope, target_base)).expanduser().resolve()
     if install_all:
-        records = load_skill_records(root)
+        requested = load_skill_records(root)
     elif bundle_skills:
-        records = [find_skill(root, n) for n in bundle_skills]
+        requested = [find_skill(root, n) for n in bundle_skills]
     else:
-        records = [find_skill(root, skill_name or "")]
-    installed: list[Path] = []
-    target_root.mkdir(parents=True, exist_ok=True)
+        requested = [find_skill(root, skill_name or "")]
+    explicit_names = {r.name for r in requested}
+    records = resolve_skill_dependencies(root, requested)
+    # Check everything first, so a conflict does not leave a half-finished install
     for record in records:
         if not MAX_INSTALL_SKILL_NAME.match(record.name):
             raise ValueError(f"Unsafe skill name: {record.name}")
         target = target_root / record.name
+        source = record.path.resolve()
+        if source == target.resolve() or source in target.resolve().parents or target.resolve() in source.parents:
+            # --force would delete the source before copying it
+            raise ValueError(f"Destination overlaps the skill source: {target}")
+        if target.exists() and not force and record.name in explicit_names:
+            raise FileExistsError(f"Destination already exists: {target}")
+
+    installed: list[Path] = []
+    target_root.mkdir(parents=True, exist_ok=True)
+    for record in records:
+        target = target_root / record.name
         if target.exists():
             if not force:
-                raise FileExistsError(f"Destination already exists: {target}")
+                continue
             shutil.rmtree(target)
-        shutil.copytree(record.path, target)
+        shutil.copytree(record.path, target, ignore=_INSTALL_IGNORE)
         installed.append(target)
     return installed

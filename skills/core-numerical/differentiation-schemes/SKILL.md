@@ -15,7 +15,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -235,6 +235,7 @@ Before trusting a generated stencil or accepting a scheme recommendation, record
 
 ## Version History
 
+- **v1.2.3** (2026-12-22): Report the true accuracy of custom stencils and never upwind even derivatives.
 - **v1.2.2** (2026-06-24): Added a Verification checklist (evidence-based, tied to script JSON outputs and the references) and a Common pitfalls & rationalizations table.
 - **v1.2.0** (2026-06-23): Enforced even-accuracy and order upper-bound validation, corrected Security/error-handling/output docs to match scripts, fixed CLI/eval examples, hardened input validation
 - **v1.1.0** (2024-12-24): Enhanced documentation, decision guidance, examples

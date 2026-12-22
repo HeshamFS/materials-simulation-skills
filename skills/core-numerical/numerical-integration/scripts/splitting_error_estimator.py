@@ -6,6 +6,9 @@ import sys
 from typing import Dict
 
 
+# A split step that needs more substeps than this is not a usable plan.
+MAX_SUBSTEPS = 1_000_000_000
+
 def estimate_error(
     dt: float,
     scheme: str,
@@ -22,16 +25,29 @@ def estimate_error(
         raise ValueError("target_error must be a non-negative finite number")
 
     order = 1 if scheme == "lie" else 2
-    error_est = commutator_norm * (dt ** (order + 1))
+    try:
+        error_single = commutator_norm * (dt ** (order + 1))
+    except OverflowError:
+        error_single = math.inf
+    if not math.isfinite(error_single):
+        raise ValueError("splitting error is outside the floating-point range; check dt and commutator_norm")
+    error_est = error_single
 
     substeps = 1
     dt_effective = dt
     if target_error > 0 and error_est > target_error:
-        ratio = error_est / target_error
-        substeps = int(math.ceil(ratio ** (1.0 / (order + 1))))
-        substeps = max(substeps, 1)
+        # n substeps of dt/n each commit C*(dt/n)^(p+1), and those local errors
+        # ADD UP over the interval dt: total = C*dt^(p+1) / n^p. So n follows
+        # from the global order p, not from the local order p+1.
+        needed = (error_single / target_error) ** (1.0 / order)
+        if not math.isfinite(needed) or needed > MAX_SUBSTEPS:
+            raise ValueError(
+                f"target_error needs more than {MAX_SUBSTEPS} substeps; "
+                "use a smaller dt, a higher-order splitting, or a looser target"
+            )
+        substeps = max(int(math.ceil(needed * (1.0 - 1e-12))), 1)
         dt_effective = dt / substeps
-        error_est = commutator_norm * (dt_effective ** (order + 1))
+        error_est = error_single / substeps ** order
 
     return {
         "scheme": scheme,
@@ -81,6 +97,9 @@ def main() -> None:
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     payload = {

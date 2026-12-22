@@ -72,7 +72,7 @@
   "material_type_rules": {
     "keyword_rules": [
       {"keyword": "amorphous", "fields": ["material", "structure"], "maps_to": "Amorphous Material"},
-      {"keyword": "poly", "fields": ["material", "structure"], "maps_to": "Polycrystal"},
+      {"keyword": "polycryst", "fields": ["material", "structure"], "maps_to": "Polycrystal"},
       {"keyword": "bicrystal", "fields": ["material"], "maps_to": "Bicrystal"}
     ],
     "default": "Crystalline Material"

@@ -21,7 +21,7 @@ metadata:
     - "GNU GDB, Valgrind, and AddressSanitizer (ASan) memory-fault debugging tools"
     - "LAMMPS / VASP / Quantum ESPRESSO / MOOSE solver error diagnostics (e.g. 'Lost atoms', ZBRENT nonconvergence)"
     - "Zeller (2009), Why Programs Fail: delta debugging / one-change-at-a-time minimal reproducing case"
-  version: "1.1.3"
+  version: "1.1.4"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -147,6 +147,7 @@ This skill gives first-response triage. It does not guarantee that a failed simu
 
 ## Version History
 
+- 1.1.4: Match log phrases as whole words.
 - 1.1.3: Add `Verification checklist` (evidence-based checks tied to `failure_triage.py` outputs — preserved-evidence set, first-error excerpt, category-mislabel guards, one-change retry ladder, stop conditions, simulation-validator handoff) and `Common pitfalls & rationalizations` table covering last-line-only triage, segfault-as-I/O, OOM-vs-walltime, stacked stabilizing changes, and "it ran so it's valid".
 - 1.1.1: Strengthen evals to be discriminating — each case now pins the exact `failure_triage.py` JSON output via `script_checks` (specific `category`/`first_action` strings, log-hint symptom inference, fixed retry-ladder/stop-condition text, recent-change immediate action), so the suite measures the skill's actual output rather than generic triage knowledge.
 - 1.1.0: Add dedicated `out-of-memory` and `crash` (segfault) classifications; segfaults and OOM are no longer mislabeled as I/O or interrupted-execution. Preserve original-case log excerpt. Add input-validation caps (symptoms, code length). Sharpen description to defer deep validation to simulation-validator. Fix `missing-potential` eval token.

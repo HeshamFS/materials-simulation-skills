@@ -31,7 +31,9 @@ ELEMENT_SYMBOLS = {
     "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb",
     "Lu", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg",
     "Tl", "Pb", "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th",
-    "Pa", "U", "Np", "Pu",
+    "Pa", "U", "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm",
+    "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds",
+    "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og",
 }
 
 ELEMENT_NAMES = {
@@ -51,6 +53,15 @@ ELEMENT_NAMES = {
     "tellurium": "Te", "iodine": "I", "xenon": "Xe", "cesium": "Cs",
     "barium": "Ba", "lanthanum": "La", "cerium": "Ce", "gold": "Au",
     "platinum": "Pt", "tungsten": "W", "lead": "Pb", "uranium": "U",
+    "technetium": "Tc", "caesium": "Cs", "sulphur": "S",
+    "praseodymium": "Pr", "neodymium": "Nd", "promethium": "Pm",
+    "samarium": "Sm", "europium": "Eu", "gadolinium": "Gd", "terbium": "Tb",
+    "dysprosium": "Dy", "holmium": "Ho", "erbium": "Er", "thulium": "Tm",
+    "ytterbium": "Yb", "lutetium": "Lu", "hafnium": "Hf", "tantalum": "Ta",
+    "rhenium": "Re", "osmium": "Os", "iridium": "Ir", "mercury": "Hg",
+    "thallium": "Tl", "bismuth": "Bi", "polonium": "Po", "astatine": "At",
+    "radon": "Rn", "francium": "Fr", "radium": "Ra", "actinium": "Ac",
+    "thorium": "Th", "protactinium": "Pa", "neptunium": "Np", "plutonium": "Pu",
 }
 
 # ---------- Default config (generic labels) ----------
@@ -68,7 +79,7 @@ _DEFAULT_SAMPLE_SCHEMA = {
 _DEFAULT_MATERIAL_TYPE_RULES = {
     "keyword_rules": [
         {"keyword": "amorphous", "fields": ["material", "structure"], "maps_to": "Amorphous Material"},
-        {"keyword": "poly", "fields": ["material", "structure"], "maps_to": "Polycrystal"},
+        {"keyword": "polycryst", "fields": ["material", "structure"], "maps_to": "Polycrystal"},
         {"keyword": "bicrystal", "fields": ["material"], "maps_to": "Bicrystal"},
     ],
     "default": "Crystalline Material",
@@ -93,7 +104,7 @@ def _resolve_elements(sample: Dict) -> List[str]:
         else:
             items = [x.strip() for x in str(val).split(",")]
         for item in items:
-            item_stripped = item.strip()
+            item_stripped = str(item).strip()
             if item_stripped in ELEMENT_SYMBOLS:
                 elements.append(item_stripped)
             elif item_stripped.lower() in ELEMENT_NAMES:
@@ -112,6 +123,14 @@ def _resolve_elements(sample: Dict) -> List[str]:
                 elements.append(material.strip())
 
     return elements
+
+
+def _unknown_elements(sample: Dict) -> List[str]:
+    """Entries of the elements field that are neither a symbol nor a name."""
+    val = sample.get("elements", [])
+    items = val if isinstance(val, list) else str(val).split(",")
+    names = [str(item).strip() for item in items]
+    return [n for n in names if n and n not in ELEMENT_SYMBOLS and n.lower() not in ELEMENT_NAMES]
 
 
 def _classify_material(sample: Dict, rules: Dict) -> str:
@@ -300,6 +319,13 @@ def annotate_sample(
     element_class = schema.get("element_class", "Chemical Element")
     element_property = schema.get("element_property", "chemical_symbol")
     elements = _resolve_elements(sample)
+    unknown = _unknown_elements(sample)
+    if unknown:
+        annotations.append({
+            "type": "warning",
+            "message": f"Not recognized as chemical elements and left out: {', '.join(unknown)}",
+            "confidence": 1.0,
+        })
     for elem in elements:
         annotations.append({
             "class": element_class,

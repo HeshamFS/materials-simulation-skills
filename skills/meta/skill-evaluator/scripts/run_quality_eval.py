@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workspace", required=True, help="Workspace root for results")
     p.add_argument("--iteration", type=int, default=1)
     p.add_argument("--model", default=None)
-    p.add_argument("--only", type=int, default=None, help="Run a single eval id")
+    p.add_argument("--only", type=str, default=None, help="Run a single eval id (integer or string)")
     p.add_argument("--baseline", choices=["without_skill", "none"], default="without_skill",
                    help="'without_skill' runs a no-skill baseline; 'none' runs only with_skill")
     p.add_argument("--timeout", type=int, default=600)
@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     evals_path = skill_dir / "evals" / "evals.json"
     cases = json.loads(evals_path.read_text(encoding="utf-8")).get("evals", [])
     if args.only is not None:
-        cases = [c for c in cases if c.get("id") == args.only]
+        cases = [c for c in cases if str(c.get("id")) == str(args.only)]
     configs = ["with_skill"] + ([] if args.baseline == "none" else ["without_skill"])
 
     iter_dir = Path(args.workspace).resolve() / f"iteration-{args.iteration}"

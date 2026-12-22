@@ -27,6 +27,10 @@ def parse_list(raw: str) -> List[float]:
 # ConvergenceMonitor.diagnose, which flags rho > 0.9 as slow/stagnating).
 STAGNATION_THRESHOLD = 0.95
 
+# Above this tail ratio the residual grows by more than noise: divergence, not
+# stagnation. The band 0.95..1.05 is what counts as flat.
+DIVERGENCE_THRESHOLD = 1.05
+
 
 def compute_diagnostics(residuals: List[float]) -> Tuple[float, bool, str, float]:
     if len(residuals) < 2:
@@ -36,6 +40,8 @@ def compute_diagnostics(residuals: List[float]) -> Tuple[float, bool, str, float
 
     ratios = [residuals[i + 1] / residuals[i] for i in range(len(residuals) - 1)]
     avg_ratio = sum(ratios) / len(ratios)
+    if not math.isfinite(avg_ratio):
+        raise ValueError("residual ratios are outside the floating-point range")
 
     # Stagnation is an ASYMPTOTIC (tail) property: rho = lim r_k/r_{k-1}.
     # The whole-history mean masks late-onset stagnation (the common real-world
@@ -45,9 +51,15 @@ def compute_diagnostics(residuals: List[float]) -> Tuple[float, bool, str, float
     # limit; for a 2-entry history it degenerates to the single available ratio.
     window = min(2, len(ratios))
     asymptotic_rate = sum(ratios[-window:]) / window
-    stagnation = asymptotic_rate > STAGNATION_THRESHOLD
+    diverging = asymptotic_rate > DIVERGENCE_THRESHOLD
+    stagnation = asymptotic_rate > STAGNATION_THRESHOLD and not diverging
 
-    if stagnation:
+    if diverging:
+        action = (
+            "Residual is growing; stop and check the matrix, preconditioner and "
+            "method assumptions (symmetry, definiteness) before continuing."
+        )
+    elif stagnation:
         action = "Stagnation detected; strengthen preconditioner or change method."
     elif asymptotic_rate < 0.2:
         action = "Convergence is fast; consider tightening tolerance."
@@ -82,6 +94,7 @@ def main() -> None:
             "rate": rate,
             "asymptotic_rate": asymptotic_rate,
             "stagnation": stagnation,
+            "diverging": asymptotic_rate > DIVERGENCE_THRESHOLD,
             "recommended_action": action,
         },
     }
@@ -94,6 +107,7 @@ def main() -> None:
     print(f"  rate: {rate:.6g}")
     print(f"  asymptotic_rate: {asymptotic_rate:.6g}")
     print(f"  stagnation: {stagnation}")
+    print(f"  diverging: {asymptotic_rate > DIVERGENCE_THRESHOLD}")
     print(f"  action: {action}")
 
 

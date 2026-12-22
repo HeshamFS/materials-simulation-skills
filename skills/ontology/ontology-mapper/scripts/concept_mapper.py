@@ -148,6 +148,8 @@ def map_concept(
     for t in all_terms:
         if not isinstance(t, str):
             raise ValueError("Each term must be a string")
+        if not t.strip():
+            raise ValueError("Terms must not be empty")
         if len(t) > _MAX_TERM_LEN:
             raise ValueError(
                 f"Term exceeds maximum length of {_MAX_TERM_LEN} characters"
@@ -269,9 +271,11 @@ def map_concept(
     ont = ontology or "<name>"
     suggestions = []
     for t in unmatched:
+        # Single quotes keep the term literal in a shell; escape any inside it
+        quoted = "'" + t.replace("'", "'\"'\"'") + "'"
         suggestions.append(
             "Try: python skills/ontology/ontology-explorer/scripts/"
-            f"class_browser.py --ontology {ont} --search '{t}'"
+            f"class_browser.py --ontology {ont} --search {quoted}"
         )
 
     return {

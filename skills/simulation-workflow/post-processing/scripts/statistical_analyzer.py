@@ -80,6 +80,21 @@ def flatten_field(field: Any) -> List[float]:
     return result
 
 
+def require_complete_field(field: Any) -> None:
+    """Reject missing or non-finite samples.
+
+    Dropping them would shift every later value to another grid cell (wrong
+    region statistics), and NaN would turn every number in the report into NaN.
+    """
+    stack = [field]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(node)
+        elif not isinstance(node, (int, float)) or not math.isfinite(node):
+            raise ValueError(f"Field contains a missing or non-finite value ({node!r})")
+
+
 def get_field_shape(field: List) -> List[int]:
     """Get shape of nested list."""
     shape = []
@@ -135,9 +150,11 @@ def compute_percentiles(
     """Compute specified percentiles."""
     if percentiles is None:
         percentiles = [0, 25, 50, 75, 100]
+    if any(not 0 <= p <= 100 for p in percentiles):
+        raise ValueError("percentiles must be between 0 and 100")
 
     if not values:
-        return {f"p{int(p)}": None for p in percentiles}
+        return {f"p{p:g}": None for p in percentiles}
 
     sorted_vals = sorted(values)
     n = len(sorted_vals)
@@ -150,7 +167,7 @@ def compute_percentiles(
         frac = idx - lower
 
         value = sorted_vals[lower] * (1 - frac) + sorted_vals[upper] * frac
-        result[f"p{int(p)}"] = value
+        result[f"p{p:g}"] = value
 
     return result
 
@@ -247,6 +264,12 @@ def compute_histogram(
     }
 
 
+# Smallest share of the samples that counts as a separate population, and the
+# smallest height, relative to the tallest bin, that counts as a peak.
+GROUP_FRACTION = 0.05
+PEAK_FRACTION = 0.05
+
+
 def detect_distribution_type(
     values: List[float],
     histogram: Dict[str, Any]
@@ -260,6 +283,9 @@ def detect_distribution_type(
         return {"type": "unknown", "confidence": 0}
 
     n_bins = len(counts)
+    total = sum(counts)
+    # A bin this small next to the tallest one is an outlier, not a second mode.
+    min_peak = PEAK_FRACTION * max(counts)
 
     # Find peaks (including edge bins)
     peaks = []
@@ -277,17 +303,21 @@ def detect_distribution_type(
     if n_bins >= 2 and counts[-1] > counts[-2]:
         peaks.append(n_bins - 1)
 
-    # Check for bimodal with gap in middle (e.g., values at 0 and 1 only)
-    # This is common in phase-field simulations
-    non_zero_bins = [i for i, c in enumerate(counts) if c > 0]
-    if len(non_zero_bins) >= 2:
-        # Check if there's a gap between non-zero bins
-        first_nz = non_zero_bins[0]
-        last_nz = non_zero_bins[-1]
-        zero_in_middle = any(counts[i] == 0 for i in range(first_nz + 1, last_nz))
-        if zero_in_middle and counts[first_nz] > 0 and counts[last_nz] > 0:
-            # Bimodal with gap - typical phase-field distribution
-            return {"type": "bimodal", "confidence": 0.9, "peaks": 2}
+    peaks = [i for i in peaks if counts[i] >= min_peak]
+
+    # Check for populations separated by empty bins (e.g., values at 0 and 1
+    # only). This is common in phase-field simulations. Only groups that hold a
+    # real share of the samples count, so one outlier does not make a mode.
+    groups = []
+    for i, c in enumerate(counts):
+        if c > 0 and i > 0 and counts[i - 1] > 0:
+            groups[-1] += c
+        elif c > 0:
+            groups.append(c)
+    major = [g for g in groups if g >= GROUP_FRACTION * total]
+    if len(major) == 2:
+        # Bimodal with gap - typical phase-field distribution
+        return {"type": "bimodal", "confidence": 0.9, "peaks": 2}
 
     # Analyze distribution shape
     if len(peaks) == 0:
@@ -379,19 +409,22 @@ def parse_region_condition(condition: str) -> callable:
             )
         clauses.append((m.group("var"), _OPS[m.group("op")], float(m.group("num"))))
 
-    def predicate(coords: Dict[str, float]) -> bool:
-        result = None
-        for idx, (var, op_fn, num) in enumerate(clauses):
-            val = coords.get(var)
-            clause_val = False if val is None else op_fn(val, num)
-            if result is None:
-                result = clause_val
-            elif joiners[idx - 1] == "and":
-                result = result and clause_val
-            else:  # 'or'
-                result = result or clause_val
-        return bool(result)
+    # "and" binds tighter than "or", as in Python and in ordinary logic:
+    # split into or-groups whose clauses must all hold.
+    groups = [[clauses[0]]]
+    for joiner, clause in zip(joiners, clauses[1:]):
+        if joiner == "and":
+            groups[-1].append(clause)
+        else:
+            groups.append([clause])
 
+    def predicate(coords: Dict[str, float]) -> bool:
+        return any(
+            all(var in coords and op_fn(coords[var], num) for var, op_fn, num in group)
+            for group in groups
+        )
+
+    predicate.variables = frozenset(var for var, _, _ in clauses)
     return predicate
 
 
@@ -557,7 +590,7 @@ def main():
         # Load data
         if not os.path.exists(args.input):
             print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Validate --bins as a positive integer with an upper bound
         if args.bins < 1 or args.bins > MAX_BINS:
@@ -574,14 +607,15 @@ def main():
         field = get_field_data(data, args.field)
         if field is None:
             print(f"Error: Field '{args.field}' not found", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
+        require_complete_field(field)
         shape = get_field_shape(field)
         all_values = flatten_field(field)
 
         if not all_values:
             print(f"Error: No numeric values in field '{args.field}'", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Apply region filtering if requested. Statistics are computed on the
         # filtered subset so the reported numbers describe the requested region,
@@ -600,6 +634,14 @@ def main():
             except ValueError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 sys.exit(2)
+            unavailable = sorted(predicate.variables - set("xy"[:len(shape)]))
+            if unavailable:
+                print(
+                    f"Error: region uses {', '.join(unavailable)}, which a "
+                    f"{len(shape)}D field does not have",
+                    file=sys.stderr,
+                )
+                sys.exit(2)
 
             spacing = get_grid_spacing(data, shape)
             coords = build_coordinate_grid(shape, spacing)
@@ -616,7 +658,7 @@ def main():
                     f"Error: Region '{args.region}' selects no cells",
                     file=sys.stderr,
                 )
-                sys.exit(1)
+                sys.exit(2)
         else:
             values = all_values
 
@@ -698,6 +740,9 @@ def main():
                 if "y_variation" in sv:
                     print(f"  Y-direction std: {sv['y_variation']['std']:.6g}")
 
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

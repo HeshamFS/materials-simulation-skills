@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -43,29 +44,29 @@ def load_csv_file(filepath: str) -> Dict[str, Any]:
     _validate_file_size(filepath)
     data = {"_format": "csv", "_fields": [], "_data": {}}
 
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    if not lines:
-        return data
-
-    # Parse header
-    header = lines[0].strip().split(",")
-    data["_fields"] = header
-
-    # Parse data
-    for field in header:
-        data["_data"][field] = []
-
-    for line in lines[1:]:
-        values = line.strip().split(",")
-        for i, field in enumerate(header):
-            if i < len(values):
+    with open(filepath, "r", newline="") as f:
+        rows = csv.reader(f, skipinitialspace=True)
+        header = [col.strip() for col in next(rows, [])]
+        data["_fields"] = header
+        columns = {col: [] for col in header}
+        data["_data"] = columns
+        for row in rows:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            if any(cell.strip() for cell in row[len(header):]):
+                raise ValueError(
+                    f"{filepath}: line {rows.line_num} has {len(row)} cells "
+                    f"but the header has {len(header)}"
+                )
+            for i, col in enumerate(header):
+                if i >= len(row):
+                    # Keep the row index even when the last field is omitted.
+                    columns[col].append(None)
+                    continue
                 try:
-                    data["_data"][field].append(float(values[i]))
+                    columns[col].append(float(row[i]))
                 except ValueError:
-                    data["_data"][field].append(values[i])
-
+                    columns[col].append(row[i])
     return data
 
 
@@ -286,19 +287,19 @@ def main():
                 if not matching:
                     print(f"Error: No file found for timestep {args.timestep}",
                           file=sys.stderr)
-                    sys.exit(1)
+                    sys.exit(2)
                 input_path = os.path.join(args.input, matching[0])
             else:
                 print("Error: For directory input, use --list or specify --timestep",
                       file=sys.stderr)
-                sys.exit(1)
+                sys.exit(2)
         else:
             input_path = args.input
 
         # Load data file
         if not os.path.exists(input_path):
             print(f"Error: File not found: {input_path}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         data = load_data_file(input_path)
 
@@ -328,14 +329,14 @@ def main():
 
         if not args.field:
             print("Error: --field required when not using --list", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Validate and extract requested fields
         field_names = [f.strip() for f in args.field.split(",")]
         for fn in field_names:
             if not FIELD_NAME_PATTERN.match(fn):
                 print(f"Error: Invalid field name: {fn!r}", file=sys.stderr)
-                sys.exit(1)
+                sys.exit(2)
 
         if len(field_names) == 1:
             result = extract_field(data, field_names[0])
@@ -343,7 +344,7 @@ def main():
                 available = list_available_fields(data)
                 print(f"Error: Field '{field_names[0]}' not found. "
                       f"Available: {available}", file=sys.stderr)
-                sys.exit(1)
+                sys.exit(2)
         else:
             result = extract_multiple_fields(data, field_names)
 
@@ -388,12 +389,12 @@ def main():
                     else:
                         print("  Not found")
 
-    except FileNotFoundError as e:
+    except (OSError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except json.JSONDecodeError as e:
         print(f"Error parsing JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import math
 import os
@@ -48,27 +49,27 @@ def load_json_file(filepath: str) -> Dict[str, Any]:
 def load_csv_file(filepath: str) -> Dict[str, List[Any]]:
     """Load CSV file with size validation."""
     _validate_file_size(filepath)
-    data = {}
-
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    if not lines:
-        return data
-
-    header = lines[0].strip().split(",")
-    for col in header:
-        data[col] = []
-
-    for line in lines[1:]:
-        values = line.strip().split(",")
-        for i, col in enumerate(header):
-            if i < len(values):
+    with open(filepath, "r", newline="") as f:
+        rows = csv.reader(f, skipinitialspace=True)
+        header = [col.strip() for col in next(rows, [])]
+        data = {col: [] for col in header}
+        for row in rows:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            if any(cell.strip() for cell in row[len(header):]):
+                raise ValueError(
+                    f"{filepath}: line {rows.line_num} has {len(row)} cells "
+                    f"but the header has {len(header)}"
+                )
+            for i, col in enumerate(header):
+                if i >= len(row):
+                    # Keep the row index even when the last field is omitted.
+                    data[col].append(None)
+                    continue
                 try:
-                    data[col].append(float(values[i]))
+                    data[col].append(float(row[i]))
                 except ValueError:
-                    data[col].append(values[i])
-
+                    data[col].append(row[i])
     return data
 
 
@@ -86,13 +87,30 @@ def load_time_series(filepath: str) -> Dict[str, Any]:
         raise ValueError(f"Unsupported format: {filepath}")
 
 
+def _numeric_samples(values: List[Any], name: str, *, allow_strings: bool = False) -> List[float]:
+    """Keep every sample aligned with its original row or reject the series."""
+    samples = []
+    for i, value in enumerate(values):
+        message = f"{name}[{i}] must be a finite number"
+        if isinstance(value, bool) or (isinstance(value, str) and not allow_strings):
+            raise ValueError(message)
+        try:
+            sample = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(message) from exc
+        if not math.isfinite(sample):
+            raise ValueError(message)
+        samples.append(sample)
+    return samples
+
+
 def extract_quantity(data: Dict[str, Any], quantity: str) -> Optional[List[float]]:
     """Extract a quantity time series from data."""
     # Try direct access
     if quantity in data:
         values = data[quantity]
         if isinstance(values, list):
-            return [float(v) for v in values if isinstance(v, (int, float))]
+            return _numeric_samples(values, quantity)
 
     # Try nested access (e.g., "results.energy")
     parts = quantity.split(".")
@@ -104,7 +122,7 @@ def extract_quantity(data: Dict[str, Any], quantity: str) -> Optional[List[float
             return None
 
     if isinstance(current, list):
-        return [float(v) for v in current if isinstance(v, (int, float))]
+        return _numeric_samples(current, quantity)
 
     return None
 
@@ -115,7 +133,7 @@ def get_time_axis(data: Dict[str, Any]) -> Optional[List[float]]:
         if key in data:
             values = data[key]
             if isinstance(values, list):
-                return [float(v) for v in values]
+                return _numeric_samples(values, key, allow_strings=True)
     return None
 
 
@@ -171,8 +189,12 @@ def compute_moving_average(values: List[float], window: int) -> List[float]:
 def compute_rate_of_change(
     values: List[float],
     times: Optional[List[float]] = None
-) -> List[float]:
-    """Compute rate of change (derivative) of time series."""
+) -> List[Optional[float]]:
+    """Compute rate of change (derivative) of time series.
+
+    The rate is None where time does not advance (for example rows repeated
+    after a restart): it is undefined there, not zero.
+    """
     if len(values) < 2:
         return []
 
@@ -183,7 +205,7 @@ def compute_rate_of_change(
             if dt > 0:
                 rate = (values[i] - values[i - 1]) / dt
             else:
-                rate = 0.0
+                rate = None
         else:
             rate = values[i] - values[i - 1]
         rates.append(rate)
@@ -308,6 +330,8 @@ def detect_monotonicity(values: List[float]) -> Dict[str, Any]:
 
     total = increasing + decreasing + constant
 
+    if constant == total:
+        return {"monotonic": True, "direction": "constant", "violations": 0}
     if increasing == total - constant:
         return {"monotonic": True, "direction": "increasing", "violations": 0}
     elif decreasing == total - constant:
@@ -400,6 +424,8 @@ def compute_convergence_rate(
     # Classify convergence
     if rate is None:
         conv_type = "unknown"
+    elif rate > 1.01:
+        conv_type = "diverging"
     elif rate > 0.99:
         conv_type = "stalled"
     elif rate > 0.9:
@@ -480,7 +506,7 @@ def main():
         # Load data
         if not os.path.exists(args.input):
             print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         data = load_time_series(args.input)
 
@@ -490,14 +516,18 @@ def main():
             available = list(data.keys())
             print(f"Error: Quantity '{args.quantity}' not found. "
                   f"Available: {available}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         if not values:
             print(f"Error: No numeric data in '{args.quantity}'", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Get time axis if available
         times = get_time_axis(data)
+        if times is not None and len(times) != len(values):
+            raise ValueError(
+                f"Time axis has {len(times)} samples but '{args.quantity}' has {len(values)}"
+            )
 
         # Compute analysis
         result = {
@@ -530,7 +560,13 @@ def main():
 
         if args.include_smoothed:
             result["smoothed_values"] = compute_moving_average(values, args.window)
-            result["rate_of_change"] = compute_rate_of_change(values, times)
+            rates = compute_rate_of_change(values, times)
+            result["rate_of_change"] = rates
+            if None in rates:
+                result["warnings"] = [
+                    f"Time does not advance at {rates.count(None)} step(s); "
+                    "rate_of_change is null there."
+                ]
 
         # Output
         if args.json:
@@ -556,13 +592,13 @@ def main():
 
             osc = result["oscillations"]
             if osc["oscillating"]:
-                print(f"\nOscillations detected:")
+                print("\nOscillations detected:")
                 print(f"  Amplitude: {osc['amplitude']:.6g}")
                 print(f"  Frequency: ~{osc['frequency_estimate']:.4f} per step")
 
             conv = result["convergence"]
             if conv["rate"] is not None:
-                print(f"\nConvergence:")
+                print("\nConvergence:")
                 print(f"  Type: {conv['type']}")
                 print(f"  Rate: {conv['rate']:.4f}")
                 if conv["iterations_per_decade"]:
@@ -570,22 +606,29 @@ def main():
 
             if "steady_state" in result:
                 ss = result["steady_state"]
-                print(f"\nSteady State:")
+                print("\nSteady State:")
                 print(f"  Reached: {ss['reached']}")
                 if ss["reached"]:
                     print(f"  At index: {ss['index']}")
                     print(f"  Value: {ss['value']:.6g}")
+                elif "reason" in ss:
+                    print(f"  {ss['reason']}")
                 else:
                     print(f"  Variation: {ss['relative_variation']:.2e}")
                     print(f"  (need < {ss['tolerance']:.2e})")
 
             if "convergence_threshold" in result:
                 ct = result["convergence_threshold"]
-                print(f"\nConvergence (absolute threshold):")
+                print("\nConvergence (absolute threshold):")
                 print(f"  Converged: {ct['reached']}")
                 print(f"  Final value: {ct['final_value']:.6g}")
                 print(f"  Threshold: {ct['threshold']:.2e}")
 
+    except (OSError, ValueError) as e:
+        if args.json:
+            print(json.dumps({"error": str(e)}))
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

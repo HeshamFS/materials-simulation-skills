@@ -49,6 +49,15 @@ class TestGradeAssertion(unittest.TestCase):
         self.assertTrue(_grade_assertion(self.obj, {"path": "name", "op": "contains", "value": "Neumann"})[0])
         self.assertTrue(_grade_assertion(self.obj, {"path": "metrics.cfl", "op": "type", "value": "number"})[0])
         self.assertFalse(_grade_assertion(self.obj, {"path": "stable", "op": "type", "value": "number"})[0])
+        self.assertFalse(_grade_assertion(self.obj, {"path": "stable", "op": "type", "value": "int"})[0])
+        self.assertTrue(_grade_assertion({"n": 3}, {"path": "n", "op": "type", "value": "int"})[0])
+
+    def test_script_path_escape_is_rejected(self):
+        from materials_simulation_skills.eval_runner import _run_one_check
+        skill_dir = find_repo_root() / "skills" / "core-numerical" / "numerical-stability"
+        rec = _run_one_check(skill_dir, {"cmd": ["../../../tools/validate_skills.py"], "assert": []})
+        self.assertFalse(rec["passed"])
+        self.assertIn("escapes skill directory", rec["error"] or "")
 
     def test_exists_and_missing(self):
         self.assertTrue(_grade_assertion(self.obj, {"path": "metrics.cfl", "op": "exists"})[0])
@@ -82,6 +91,16 @@ class TestEndToEnd(unittest.TestCase):
         result = run_eval_checks(find_repo_root(), skill_name="does-not-exist")
         self.assertFalse(result["ok"])
         self.assertIn("error", result)
+
+    def test_invalid_max_workers_raises(self):
+        with self.assertRaises(ValueError):
+            run_eval_checks(find_repo_root(), skill_name="numerical-stability", max_workers=0)
+
+    def test_parallel_and_sequential_results_match(self):
+        root = find_repo_root()
+        seq = run_eval_checks(root, skill_name="numerical-stability", max_workers=1)
+        par = run_eval_checks(root, skill_name="numerical-stability", max_workers=4)
+        self.assertEqual(seq, par)
 
 
 if __name__ == "__main__":

@@ -160,6 +160,11 @@ def compute_cfl(
         recommended_dt = None
         notes.append("Negative diffusion or growth reaction is outside the dissipative model; no stable timestep is certified.")
 
+    for name, value in (("CFL number", cfl), ("Fourier number", fo), ("reaction number", react),
+                        ("combined load", combined_load), ("recommended dt", recommended_dt)):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"{name} is outside the floating-point range; check the units of dx, dt and the coefficients")
+
     component_checks = []
     for name, value, limit in (("advection", cfl, advection_limit),
                                ("diffusion", fo, diffusion_limit),
@@ -226,6 +231,9 @@ def main() -> None:
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     if args.json:

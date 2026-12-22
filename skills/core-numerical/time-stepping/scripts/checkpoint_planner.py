@@ -41,8 +41,14 @@ def compute_interval(
         method = "cap"
 
     interval = min(interval, max_lost_time)
-    checkpoints = int(math.floor(run_time / interval))
-    overhead_fraction = (checkpoints * checkpoint_cost) / run_time
+    count = run_time / interval if interval > 0 else math.inf
+    if not math.isfinite(count):
+        raise ValueError("checkpoint interval is too small for the requested run_time")
+    # The relative nudge keeps exact multiples exact (0.3 / 0.1 is 2.999...96).
+    checkpoints = int(math.floor(count * (1.0 + 1e-12)))
+    overhead_fraction = checkpoints * (checkpoint_cost / run_time)
+    if not math.isfinite(overhead_fraction):
+        raise ValueError("checkpoint overhead is outside the floating-point range")
 
     warnings = []
     if overhead_fraction > 0.10:
@@ -99,6 +105,9 @@ def main() -> None:
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     payload = {

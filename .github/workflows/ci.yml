@@ -56,6 +56,11 @@ jobs:
         run: |
           python -m compileall -q skills materials_simulation_skills tools
 
+      - name: Lint with ruff
+        run: |
+          python -m pip install --upgrade pip ruff
+          ruff check materials_simulation_skills tools skills tests
+
   smoke:
     runs-on: ubuntu-latest
     steps:

@@ -39,7 +39,10 @@
           "deterministic_checks": {"type": "integer", "minimum": 0},
           "eval_coverage": {"type": "number", "minimum": 0, "maximum": 1},
           "last_evaluated": {"type": "string"},
-          "standards": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+          "last_deterministic_eval": {"type": "string"},
+          "agent_evaluation_status": {"type": "string"},
+          "standards": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+          "depends_on": {"type": "array", "items": {"type": "string"}}
         }
       }
     },

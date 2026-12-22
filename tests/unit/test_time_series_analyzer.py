@@ -190,11 +190,29 @@ class TestTimeSeriesAnalyzer(unittest.TestCase):
         values = self.mod.extract_quantity(data, "results.energy")
         self.assertEqual(values, [1.0, 0.9])
 
+    def test_extract_quantity_rejects_invalid_samples_without_shifting_indices(self):
+        for bad in (None, "missing", True, math.nan, math.inf, -math.inf):
+            with self.subTest(bad=bad):
+                data = {"results": {"energy": [4, bad, 2]}}
+                with self.assertRaisesRegex(ValueError, r"results\.energy\[1\]"):
+                    self.mod.extract_quantity(data, "results.energy")
+
+    def test_extract_quantity_keeps_literal_dotted_key(self):
+        data = {"results.energy": [0, 1.5], "results": {"energy": [None]}}
+        self.assertEqual(self.mod.extract_quantity(data, "results.energy"), [0.0, 1.5])
+
     def test_extract_quantity_not_found(self):
         """Test extracting non-existent quantity."""
         data = {"energy": [1.0, 0.9]}
         values = self.mod.extract_quantity(data, "missing")
         self.assertIsNone(values)
+
+    def test_get_time_axis_requires_finite_samples(self):
+        self.assertEqual(self.mod.get_time_axis({"t": ["0", "2.5"]}), [0.0, 2.5])
+        for bad in (None, False, "NaN", math.inf):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, r"t\[1\]"):
+                    self.mod.get_time_axis({"t": [0, bad]})
 
     def test_get_time_axis(self):
         """Test extracting time axis."""

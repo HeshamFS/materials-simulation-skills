@@ -122,7 +122,7 @@ errors). See [PROTOCOL.md](PROTOCOL.md) for the full conventions.
 skills/
     core-numerical/          # 8 skills: stability, solvers, meshing, convergence, ...
     simulation-workflow/     # 7 skills: validation, optimization, orchestration, ...
-    hpc-deployment/          # 2 skills: SLURM generation and runtime diagnosis
+    hpc-deployment/          # 3 skills: PBS and SLURM generation, runtime diagnosis
     verification-validation/ # 1 skill: MMS and benchmark planning
     data-management/         # 1 skill: FAIR simulation packaging
     robustness/              # 1 skill: simulation failure triage
@@ -135,7 +135,8 @@ tests/
     integration/             # Subprocess + JSON schema + protocol/index conformance
     fixtures/                # Sample data files for CI smoke tests
 materials_simulation_skills/ # The `mss` helper CLI (list/validate/eval/index/install)
-tools/                       # validate_skills.py, run_skill_evals.py, build_index.py, update_metrics.py
+tools/                       # validate_skills.py, run_skill_evals.py, build_index.py, update_metrics.py, build_site.py, build_readme_images.py
+site/                        # the website; content is generated from the skills on every merge
 docs/                        # PROTOCOL, EVAL_HARNESS, EVALUATION_METHODOLOGY, INSTALL, SECURITY, SKILLS
 .github/workflows/ci.yml     # Cross-platform CI + quality/eval/index gates
 skills_index.json            # Machine-readable catalog (generated)

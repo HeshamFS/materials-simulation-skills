@@ -3,11 +3,17 @@ import argparse
 import json
 import math
 import sys
-from typing import Dict, List
+from typing import Dict, List, Optional
+
 import numpy as np
 
 # Security limits
 MAX_LIST_LENGTH = 100_000
+MAX_RBF_SAMPLES = 2_000  # the RBF fit needs a dense n x n matrix
+
+
+class SingularFit(ValueError):
+    """The interpolation system has no unique solution."""
 
 
 def parse_list(raw: str) -> List[float]:
@@ -20,29 +26,6 @@ def parse_list(raw: str) -> List[float]:
     if any(not math.isfinite(v) for v in values):
         raise ValueError("list contains non-finite values")
     return values
-
-
-def _solve(matrix: List[List[float]], rhs: List[float]) -> List[float]:
-    """Solve a small linear system A w = b via Gaussian elimination with
-    partial pivoting. Returns the solution vector. Raises ValueError if the
-    system is singular (cannot be solved)."""
-    n = len(matrix)
-    # Build augmented matrix.
-    aug = [row[:] + [rhs[i]] for i, row in enumerate(matrix)]
-    for col in range(n):
-        # Partial pivot: find row with largest absolute value in this column.
-        pivot = max(range(col, n), key=lambda r: abs(aug[r][col]))
-        if abs(aug[pivot][col]) < 1e-12:
-            raise ValueError("singular system; cannot fit surrogate")
-        aug[col], aug[pivot] = aug[pivot], aug[col]
-        pivot_val = aug[col][col]
-        for r in range(n):
-            if r == col:
-                continue
-            factor = aug[r][col] / pivot_val
-            for c in range(col, n + 1):
-                aug[r][c] -= factor * aug[col][c]
-    return [aug[i][n] / aug[i][i] for i in range(n)]
 
 
 def _poly_fit(x, y, degree):
@@ -67,21 +50,26 @@ def _poly_eval(fit, xi):
     return float(np.polynomial.polynomial.polyval((xi-fit["center"])/fit["scale"], fit["coefficients"]))
 
 
-def _rbf_weights(centers: List[float], y: List[float], epsilon: float) -> List[float]:
-    """Solve for Gaussian RBF interpolation weights: Phi w = y."""
-    n = len(centers)
-    phi = [
-        [math.exp(-((centers[i] - centers[j]) / epsilon) ** 2) for j in range(n)]
-        for i in range(n)
-    ]
-    return _solve(phi, y)
+def _rbf_matrix(centers, points, epsilon: float):
+    """Gaussian kernel between evaluation points (rows) and centers (columns)."""
+    distance = np.subtract.outer(np.asarray(points, dtype=float), np.asarray(centers, dtype=float))
+    return np.exp(-(distance / epsilon) ** 2)
 
 
-def _rbf_eval(centers: List[float], weights: List[float], epsilon: float, xi: float) -> float:
-    return sum(
-        w * math.exp(-((xi - c) / epsilon) ** 2)
-        for c, w in zip(centers, weights)
-    )
+def _rbf_fit(x: List[float], y: List[float], epsilon: float):
+    """Interpolation weights and the inverse kernel matrix (for leave-one-out).
+
+    Raises ValueError when the system is singular, e.g. for repeated x values.
+    """
+    if len(x) > MAX_RBF_SAMPLES:
+        raise ValueError(
+            f"rbf supports at most {MAX_RBF_SAMPLES} samples (got {len(x)}); use --model poly"
+        )
+    phi = _rbf_matrix(x, x, epsilon)
+    if not np.linalg.cond(phi) < 1e13:
+        raise SingularFit("singular system; cannot fit surrogate")
+    inverse = np.linalg.inv(phi)
+    return np.linalg.solve(phi, np.asarray(y, dtype=float)), inverse
 
 
 def _rbf_epsilon(x: List[float]) -> float:
@@ -125,17 +113,22 @@ def build_surrogate(x: List[float], y: List[float], model: str) -> Dict[str, obj
     else:  # rbf
         epsilon = _rbf_epsilon(x)
         try:
-            weights = _rbf_weights(x, y, epsilon)
-            residuals = [yi - _rbf_eval(x, weights, epsilon, xi) for xi, yi in zip(x, y)]
-            mse = sum(r * r for r in residuals) / n
-        except ValueError:
+            weights, inverse = _rbf_fit(x, y, epsilon)
+            residuals = np.asarray(y, dtype=float) - _rbf_matrix(x, x, epsilon) @ weights
+            mse = float(np.mean(residuals ** 2))
+            cv_error = _loo_cv_rbf(weights, inverse)
+        except SingularFit:
             mse = None
+            cv_error = None
             notes.append("RBF system was singular; fit unavailable.")
-        cv_error = _loo_cv_rbf(x, y, epsilon)
         notes.append(
             "Gaussian RBF interpolation; in-sample MSE is near zero by construction, "
             "so use cv_error (leave-one-out) to judge fit quality."
         )
+
+    for name, value in (("mse", mse), ("cv_error", cv_error), ("output_variance", output_variance)):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"{name} is outside the floating-point range; rescale the samples")
 
     notes.append("Polynomial fits use centered/scaled SVD least squares; RBF fits are lightweight. Cross-validation is not physical validation; production use requires domain validation.")
 
@@ -152,40 +145,38 @@ def build_surrogate(x: List[float], y: List[float], model: str) -> Dict[str, obj
     }
 
 
-def _loo_cv_poly(x: List[float], y: List[float], degree: int) -> float:
-    """Leave-one-out cross-validation mean squared error for the poly fit."""
+def _loo_cv_poly(x: List[float], y: List[float], degree: int) -> Optional[float]:
+    """Leave-one-out mean squared error for the polynomial fit.
+
+    For linear least squares the prediction error at a left-out sample is exactly
+    residual / (1 - leverage), so a single fit is enough.
+    """
     n = len(x)
     if n <= degree + 1:
         return None
-    total = 0.0
-    for i in range(n):
-        xt = x[:i] + x[i + 1:]
-        yt = y[:i] + y[i + 1:]
-        try:
-            coeffs = _poly_fit(xt, yt, degree)
-            pred = _poly_eval(coeffs, x[i])
-        except ValueError:
-            return None
-        total += (y[i] - pred) ** 2
-    return total / n
-
-
-def _loo_cv_rbf(x: List[float], y: List[float], epsilon: float) -> float:
-    """Leave-one-out cross-validation mean squared error for the RBF fit."""
-    n = len(x)
-    if n < 3:
+    try:
+        fit = _poly_fit(x, y, degree)
+    except ValueError:
         return None
-    total = 0.0
-    for i in range(n):
-        xt = x[:i] + x[i + 1:]
-        yt = y[:i] + y[i + 1:]
-        try:
-            weights = _rbf_weights(xt, yt, epsilon)
-            pred = _rbf_eval(xt, weights, epsilon, x[i])
-        except ValueError:
-            return None
-        total += (y[i] - pred) ** 2
-    return total / n
+    scaled = (np.asarray(x, dtype=float) - fit["center"]) / fit["scale"]
+    q, _ = np.linalg.qr(np.polynomial.polynomial.polyvander(scaled, degree))
+    slack = 1.0 - np.sum(q * q, axis=1)
+    if np.any(slack < 1e-10):
+        # Without this sample the remaining ones no longer determine the fit.
+        return None
+    predicted = np.polynomial.polynomial.polyval(scaled, fit["coefficients"])
+    return float(np.mean(((np.asarray(y, dtype=float) - predicted) / slack) ** 2))
+
+
+def _loo_cv_rbf(weights, inverse) -> Optional[float]:
+    """Leave-one-out mean squared error for the RBF interpolant (Rippa 1999).
+
+    The prediction error at a left-out sample is w_i / (Phi^-1)_ii, which equals
+    refitting without that sample at a fixed shape parameter.
+    """
+    if len(weights) < 3:
+        return None
+    return float(np.mean((weights / np.diag(inverse)) ** 2))
 
 
 def parse_args() -> argparse.Namespace:
@@ -205,9 +196,13 @@ def main() -> None:
     try:
         x = parse_list(args.x)
         y = parse_list(args.y)
-        result = build_surrogate(x, y, args.model)
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = build_surrogate(x, y, args.model)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Samples are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     payload = {

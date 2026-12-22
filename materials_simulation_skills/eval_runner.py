@@ -37,8 +37,10 @@ exists, truthy, falsy.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +49,7 @@ from typing import Any
 from .skill_utils import find_repo_root, iter_skill_dirs
 
 
-class CheckError(Exception):
+class CheckError(RuntimeError):
     """Raised for a malformed script_checks definition."""
 
 
@@ -129,6 +131,8 @@ def _grade_assertion(parsed: Any, spec: dict) -> tuple[bool, str]:
             # bool is a subclass of int; treat distinctly
             if expected == "number":
                 ok = isinstance(actual, (int, float)) and not isinstance(actual, bool)
+            elif expected == "int":
+                ok = isinstance(actual, int) and not isinstance(actual, bool)
             else:
                 ok = isinstance(actual, want)
         else:
@@ -148,8 +152,10 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
     if not isinstance(asserts, list):
         raise CheckError(f"script_check 'assert' must be a list: {check!r}")
 
-    script = (skill_dir / cmd[0]).resolve()
+    skill_root = skill_dir.resolve()
+    script = (skill_root / cmd[0]).resolve()
     expect_exit = int(check.get("expect_exit", 0))
+    timeout = int(check.get("timeout", 60))
     record: dict[str, Any] = {
         "description": check.get("description", " ".join(str(c) for c in cmd)),
         "cmd": cmd,
@@ -159,14 +165,21 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
         "error": None,
     }
 
-    if not script.exists():
+    if not script.is_relative_to(skill_root):
+        record["error"] = f"script escapes skill directory: {cmd[0]}"
+        return record
+    if not script.is_file():
         record["error"] = f"script not found: {cmd[0]}"
         return record
 
-    proc = subprocess.run(
-        [sys.executable, str(script), *[str(a) for a in cmd[1:]]],
-        cwd=skill_dir, capture_output=True, text=True, check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script), *[str(a) for a in cmd[1:]]],
+            cwd=skill_root, capture_output=True, text=True, check=False, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        record["error"] = f"timed out after {timeout}s"
+        return record
     record["exit_code"] = proc.returncode
     exit_ok = proc.returncode == expect_exit
     if not exit_ok:
@@ -176,7 +189,7 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
         )
 
     parsed = None
-    if proc.stdout.strip():
+    if proc.stdout.strip() and (asserts or expect_exit == 0):
         try:
             parsed = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
@@ -196,14 +209,60 @@ def _run_one_check(skill_dir: Path, check: dict) -> dict:
     return record
 
 
-def run_eval_checks(root: Path | None = None, skill_name: str | None = None) -> dict:
+def _eval_one_skill(skill_dir: Path) -> dict[str, Any]:
+    """Run all script_checks for a single skill sequentially (safe for per-skill scratch files)."""
+    eval_path = skill_dir / "evals" / "evals.json"
+    counts = {
+        "cases_with_checks": 0,
+        "cases_without_checks": 0,
+        "checks": 0,
+        "checks_passed": 0,
+        "assertions": 0,
+        "assertions_passed": 0,
+    }
+    if not eval_path.exists():
+        return {"skill": skill_dir.name, "cases": [], "counts": counts, "any_fail": False}
+
+    data = json.loads(eval_path.read_text(encoding="utf-8"))
+    cases = data.get("evals", [])
+    case_records: list[dict] = []
+    any_fail = False
+    for case in cases:
+        checks = case.get("script_checks") or []
+        if not checks:
+            counts["cases_without_checks"] += 1
+            continue
+        counts["cases_with_checks"] += 1
+        check_records = []
+        for check in checks:
+            rec = _run_one_check(skill_dir, check)
+            check_records.append(rec)
+            counts["checks"] += 1
+            counts["checks_passed"] += int(rec["passed"])
+            counts["assertions"] += len(rec["assertions"])
+            counts["assertions_passed"] += sum(a["passed"] for a in rec["assertions"])
+            if not rec["passed"]:
+                any_fail = True
+        case_records.append({"id": case.get("id"), "checks": check_records})
+    return {"skill": skill_dir.name, "cases": case_records, "counts": counts, "any_fail": any_fail}
+
+
+def run_eval_checks(
+    root: Path | None = None,
+    skill_name: str | None = None,
+    max_workers: int | None = None,
+) -> dict:
     """Run all ``script_checks`` across skills (or one skill).
 
-    Returns a structured result with per-skill, per-case grading and an overall
-    summary. ``ok`` is False if any check failed (CI gate).
+    Executes skills in parallel (keeping checks within each skill sequential so
+    intra-skill scratch outputs never race) and returns results in deterministic
+    skill order. ``ok`` is False if any check failed (CI gate).
     """
     root = find_repo_root(root)
-    skills_out: list[dict] = []
+    skill_dirs = [
+        d for d in iter_skill_dirs(root)
+        if not skill_name or d.name == skill_name
+    ]
     totals = {
         "skills_with_checks": 0,
         "cases_with_checks": 0,
@@ -213,43 +272,33 @@ def run_eval_checks(root: Path | None = None, skill_name: str | None = None) -> 
         "assertions": 0,
         "assertions_passed": 0,
     }
-    any_fail = False
-    selected = False
-
-    for skill_dir in iter_skill_dirs(root):
-        if skill_name and skill_dir.name != skill_name:
-            continue
-        selected = True
-        eval_path = skill_dir / "evals" / "evals.json"
-        if not eval_path.exists():
-            continue
-        data = json.loads(eval_path.read_text(encoding="utf-8"))
-        cases = data.get("evals", [])
-        case_records: list[dict] = []
-        skill_has_checks = False
-        for case in cases:
-            checks = case.get("script_checks") or []
-            if not checks:
-                totals["cases_without_checks"] += 1
-                continue
-            skill_has_checks = True
-            totals["cases_with_checks"] += 1
-            check_records = []
-            for check in checks:
-                rec = _run_one_check(skill_dir, check)
-                check_records.append(rec)
-                totals["checks"] += 1
-                totals["checks_passed"] += int(rec["passed"])
-                totals["assertions"] += len(rec["assertions"])
-                totals["assertions_passed"] += sum(a["passed"] for a in rec["assertions"])
-                if not rec["passed"]:
-                    any_fail = True
-            case_records.append({"id": case.get("id"), "checks": check_records})
-        if skill_has_checks:
-            totals["skills_with_checks"] += 1
-            skills_out.append({"skill": skill_dir.name, "cases": case_records})
-
-    if skill_name and not selected:
+    if skill_name and not skill_dirs:
         return {"ok": False, "error": f"Unknown skill: {skill_name}", "summary": totals, "skills": []}
+
+    workers = max_workers if max_workers is not None else min(8, max(1, os.cpu_count() or 4))
+    if workers < 1:
+        raise ValueError("max_workers must be >= 1")
+
+    if workers == 1 or len(skill_dirs) <= 1:
+        per_skill = [_eval_one_skill(d) for d in skill_dirs]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(skill_dirs))) as pool:
+            per_skill = list(pool.map(_eval_one_skill, skill_dirs))
+
+    skills_out: list[dict] = []
+    any_fail = False
+    for res in per_skill:
+        c = res["counts"]
+        totals["cases_with_checks"] += c["cases_with_checks"]
+        totals["cases_without_checks"] += c["cases_without_checks"]
+        totals["checks"] += c["checks"]
+        totals["checks_passed"] += c["checks_passed"]
+        totals["assertions"] += c["assertions"]
+        totals["assertions_passed"] += c["assertions_passed"]
+        if res["cases"]:
+            totals["skills_with_checks"] += 1
+            skills_out.append({"skill": res["skill"], "cases": res["cases"]})
+        if res["any_fail"]:
+            any_fail = True
 
     return {"ok": not any_fail, "summary": totals, "skills": skills_out}

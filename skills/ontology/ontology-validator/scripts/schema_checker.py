@@ -175,7 +175,7 @@ def check_schema(
 
     for ann in annotations:
         if not isinstance(ann, dict):
-            continue
+            raise ValueError("Each annotation must be a JSON object")
 
         # Skip warning-type annotations
         if ann.get("type") == "warning":
@@ -183,6 +183,13 @@ def check_schema(
 
         cls_name = ann.get("class") or ann.get("subclass")
         if not cls_name:
+            # Skipping it would report an unchecked annotation as valid
+            errors.append({
+                "field": "class",
+                "error_type": "missing_class",
+                "message": "Annotation has no 'class'; nothing could be checked",
+                "suggestions": [],
+            })
             continue
         if not isinstance(cls_name, str) or len(cls_name) > MAX_NAME_LEN:
             raise ValueError(
@@ -270,6 +277,8 @@ def check_schema(
 
         # Validate single property in annotation dict
         prop_name = ann.get("property")
+        if prop_name and not isinstance(prop_name, str):
+            raise ValueError("property must be a string")
         if prop_name:
             if prop_name in all_props:
                 property_results[prop_name] = True

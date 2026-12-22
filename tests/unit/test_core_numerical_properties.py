@@ -17,7 +17,10 @@ except ImportError:
         def decorator(func):
             return func
         return decorator
-    settings = lambda **kwargs: lambda func: func
+    def settings(**kwargs):
+        def decorator(func):
+            return func
+        return decorator
     st = None
 
 from tests.unit._utils import load_module

@@ -1,3 +1,8 @@
-recursive-include skills *.md *.json *.txt *.py
+recursive-include skills *
 recursive-include tools *.py
-include README.md LICENSE CONTRIBUTING.md
+recursive-include docs *.md
+include README.md LICENSE CONTRIBUTING.md SECURITY.md CITATION.cff skills_index.json skills_index.schema.json
+global-exclude __pycache__ *.py[cod] .DS_Store Thumbs.db
+prune skills/**/evals/scratch
+exclude skills/simulation-workflow/simulation-orchestrator/evals/files/case3_init/campaign.json
+exclude skills/ontology/ontology-explorer/evals/files/mini_summary_out.json

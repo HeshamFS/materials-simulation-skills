@@ -74,7 +74,14 @@ def validate_metrics(
     mass_final = metrics.get("mass_final")
     if mass_initial is not None and mass_final is not None:
         try:
-            drift = abs(float(mass_final) - float(mass_initial)) / max(abs(float(mass_initial)), 1e-12)
+            # Relative drift, whatever the unit of mass. Only a zero initial mass
+            # (e.g. the mean of a symmetric order parameter) has no relative
+            # scale; there the tolerance applies to the drift itself.
+            drift = abs(float(mass_final) - float(mass_initial))
+            if float(mass_initial) != 0:
+                drift /= abs(float(mass_initial))
+            else:
+                notes.append("mass_initial is 0: mass_tol was applied to the absolute drift.")
             checks["mass_conserved"] = drift <= mass_tol
             if not checks["mass_conserved"]:
                 failed.append("mass_conserved")

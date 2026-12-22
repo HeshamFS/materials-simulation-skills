@@ -18,8 +18,10 @@ def strict_payload(payload):
         if isinstance(value, float) and not math.isfinite(value):
             missing.append(path)
             return None
-        if isinstance(value, dict): return {k:clean(v,path+"/"+str(k)) for k,v in value.items()}
-        if isinstance(value, (list,tuple)): return [clean(v,path+"/"+str(i)) for i,v in enumerate(value)]
+        if isinstance(value, dict):
+            return {k: clean(v, path + "/" + str(k)) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [clean(v, path + "/" + str(i)) for i, v in enumerate(value)]
         return value
     result = clean(payload)
     if missing:

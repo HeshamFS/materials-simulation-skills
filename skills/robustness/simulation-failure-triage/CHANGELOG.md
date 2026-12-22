@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4 - 2026-12-22
+
+### Fixed
+- "nan" no longer matches "nanoindentation" or "dominant", and "killed" no longer matches "skilled".
+- POTCAR is reported only on a line that also names a problem; every VASP log mentions it.
+
 ## 1.1.3 - 2026-06-24
 
 - Docs: added a `Verification checklist` (7 items) requiring concrete artifacts

@@ -7,6 +7,7 @@ description: >
 allowed-tools: Read, Bash
 metadata:
   version: "1.0.0"
+  security_tier: high
   agent_evaluation_status: "not_revalidated"
   standards:
     - "PBS Professional and OpenPBS resource directives: https://docs.nvidia.com/base-command-manager/product-manuals/10/user/pbspro"

@@ -28,9 +28,14 @@ def quasi_random_samples(dim: int, budget: int, seed: int) -> List[List[float]]:
     For production use, consider scipy.stats.qmc.Sobol for actual Sobol sequences.
     """
     rng = random.Random(seed)
-    # Use golden ratio based quasi-random for better uniformity than pure random
-    phi = (1 + 5 ** 0.5) / 2  # golden ratio
-    alpha = [((i + 1) * phi) % 1 for i in range(dim)]
+    # R_d additive recurrence: phi is the positive root of x^(d+1) = x + 1 (the
+    # golden ratio for d = 1) and the steps are phi^-1, phi^-2, ... Multiples of
+    # ONE irrational number would not work: they are linearly dependent, so every
+    # point would fall on a few parallel lines or planes.
+    phi = 2.0
+    for _ in range(64):
+        phi = (1.0 + phi) ** (1.0 / (dim + 1))
+    alpha = [phi ** -(i + 1) for i in range(dim)]
     samples = []
     start = rng.random()
     for n in range(budget):

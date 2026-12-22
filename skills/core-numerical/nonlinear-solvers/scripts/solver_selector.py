@@ -65,6 +65,12 @@ def select_solver(
 
     large_problem = problem_size >= LARGE_PROBLEM_THRESHOLD
 
+    # BFGS/L-BFGS build a SYMMETRIC positive definite Hessian approximation. That
+    # fits minimization, or a root-finding system that is the gradient of a
+    # convex energy (spd_hessian). A general residual F(x) = 0 has a nonsymmetric
+    # Jacobian, where those updates are not valid: use Broyden/JFNK/Anderson.
+    symmetric_system = problem_type == "optimization" or spd_hessian
+
     # Handle nonlinear least-squares before generic unconstrained branching.
     # Sum-of-squares data fitting needs the least-squares solver class
     # (Levenberg-Marquardt / Gauss-Newton), not full Newton on the objective.
@@ -151,24 +157,52 @@ def select_solver(
             # Large + expensive Jacobian: matrix-free Newton-Krylov needs only
             # Jacobian-vector products and never forms/factors J.
             recommended.append("Newton-Krylov (GMRES)")
-            alternatives.append("L-BFGS" if memory_limited else "Modified Newton")
+            if not memory_limited:
+                alternatives.append("Modified Newton")
+            elif symmetric_system:
+                alternatives.append("L-BFGS")
+            else:
+                alternatives.append("Limited-memory Broyden")
             notes.append(
                 "Large + expensive Jacobian: prefer matrix-free Newton-Krylov "
                 "(JFNK); it needs only Jacobian-vector products and never "
                 "forms/factors J. Most effective when residual evaluations are "
                 "cheap and a good preconditioner (ILU/AMG) is available."
             )
-        elif memory_limited:
+        elif memory_limited and symmetric_system:
             recommended.append("L-BFGS")
             alternatives.append("Broyden")
             notes.append("L-BFGS uses limited memory quasi-Newton updates.")
+        elif memory_limited:
+            recommended.append("Limited-memory Broyden")
+            alternatives.append("Newton-Krylov (GMRES)")
+            notes.append(
+                "Limited-memory Broyden keeps a few update vectors instead of the "
+                "Jacobian and does not assume symmetry."
+            )
         else:
             recommended.append("Modified Newton")
             alternatives.append("Broyden")
             notes.append("Modified Newton reuses Jacobian for multiple iterations.")
     else:
         # No Jacobian available
-        if smooth_objective:
+        if smooth_objective and not symmetric_system:
+            if memory_limited or large_problem:
+                recommended.append("Jacobian-free Newton-Krylov (JFNK)")
+                alternatives.append("Limited-memory Broyden")
+                notes.append(
+                    "JFNK needs only residual evaluations: Jacobian-vector products "
+                    "come from finite differences of F."
+                )
+            else:
+                recommended.append("Broyden (good)")
+                alternatives.append("Newton with finite-difference Jacobian")
+            alternatives.append("Anderson Acceleration")
+            notes.append(
+                "BFGS/L-BFGS assume a symmetric (gradient) system. If F is the "
+                "gradient of an energy, pass --problem-type optimization or --spd-hessian."
+            )
+        elif smooth_objective:
             if memory_limited or large_problem:
                 recommended.append("L-BFGS")
                 alternatives.append("Broyden (good)")
@@ -183,7 +217,7 @@ def select_solver(
             notes.append("Non-smooth problems may benefit from fixed-point methods.")
 
     # Additional recommendations based on problem characteristics
-    if spd_hessian and not jacobian_available:
+    if spd_hessian and not jacobian_available and smooth_objective:
         notes.append("SPD Hessian: BFGS maintains positive definiteness.")
 
     if not smooth_objective:

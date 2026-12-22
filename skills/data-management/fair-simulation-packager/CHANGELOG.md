@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3 - 2026-12-22
+
+### Fixed
+- `--units` accepts expressions such as `m^2/s`, `W/(m*K)`, `J m^-3` and `°C`.
+- `--engine-version` is checked for control characters like the other text fields.
+
 ## 1.2.2 - 2026-06-24
 
 - Docs: added a "Verification checklist" section (7 evidence-based items tied to
