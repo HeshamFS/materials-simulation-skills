@@ -2,6 +2,15 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+- Security: `--output`, `--error`, `--mail-user` and `--mail-type` are validated. A line break in one of them could add a command to the generated script.
+- `--time 00:00:00` is rejected (Slurm reads 0 as unlimited), as are `--ntasks 0` and `--gpu-type` without `--gpus-per-node`.
+- The `--cores-per-node` check also works with plain `--ntasks`.
+- `--mail-type` works without `--mail-user`; file patterns with spaces are quoted.
+- A `--` inside the user's own command is kept.
+
 ## [1.2.2] - 2026-06-24
 
 ### Added
