@@ -29,10 +29,13 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt fonttools brotli uharfbuzz
 
       - name: Build the site content from the skills
         run: python tools/build_site.py
+
+      - name: Draw the skill cards shown in the README
+        run: python tools/build_readme_images.py
 
       - name: Check the scripts parse
         run: for f in site/*.js; do node --check "$f"; done
