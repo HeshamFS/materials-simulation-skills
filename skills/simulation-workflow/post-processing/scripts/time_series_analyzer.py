@@ -50,12 +50,17 @@ def load_csv_file(filepath: str) -> Dict[str, List[Any]]:
     """Load CSV file with size validation."""
     _validate_file_size(filepath)
     with open(filepath, "r", newline="") as f:
-        rows = csv.reader(f)
-        header = next(rows, [])
+        rows = csv.reader(f, skipinitialspace=True)
+        header = [col.strip() for col in next(rows, [])]
         data = {col: [] for col in header}
         for row in rows:
-            if not row:
+            if not row or (len(row) == 1 and not row[0].strip()):
                 continue
+            if any(cell.strip() for cell in row[len(header):]):
+                raise ValueError(
+                    f"{filepath}: line {rows.line_num} has {len(row)} cells "
+                    f"but the header has {len(header)}"
+                )
             for i, col in enumerate(header):
                 if i >= len(row):
                     # Keep the row index even when the last field is omitted.

@@ -2,6 +2,30 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.1.5] - 2026-12-22
+
+### Fixed
+- `time_series_analyzer.py`: a missing residual or a quoted CSV column could shift
+  samples and report false convergence. Incomplete, non-numeric or non-finite
+  samples, and a time axis of a different length, are now rejected
+  (contributed by @Ychris12138 in #20).
+- `comparison_tool.py`, `field_extractor.py`: read CSV with Python's `csv` module,
+  so quoted commas no longer shift columns and missing cells keep their row.
+  `comparison_tool.py` rejects missing or non-finite samples instead of pairing
+  the wrong points.
+- `report_generator.py`: a history with a missing or non-finite value in its last
+  10 samples (e.g. a run that diverged to NaN) is no longer reported as converged.
+  `invalid_samples` gives the number of ignored samples.
+- All CSV readers accept padded headers and a space before a quoted cell, and
+  reject rows with more cells than the header.
+
+### Changed
+- `time_series_analyzer.py` exits with code 2 (previously 1) for invalid input
+  such as malformed JSON or an unsupported format. With `--json` it also prints
+  an `error` object.
+- Quantities logged only every few steps, with `null` in between, must be filtered
+  together with their time axis before analysis.
+
 ## [1.1.4] - 2026-10-19
 
 ### Added
