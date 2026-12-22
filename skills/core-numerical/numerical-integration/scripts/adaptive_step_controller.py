@@ -49,7 +49,7 @@ def compute_step(
         controller_used = "zero-error"
     else:
         exp = 1.0 / (order + 1.0)
-        if controller == "pi" and prev_error is not None:
+        if controller == "pi" and prev_error is not None and accept:
             # Standard PI controller (Hairer & Wanner / Gustafsson):
             #   dt_new = dt * safety * err^(-alpha) * err_prev^(beta)
             # with alpha = 0.7/(p+1), beta = 0.4/(p+1). Generalized for an
@@ -65,10 +65,19 @@ def compute_step(
             controller_used = "p"
 
     factor = clamp(factor, min_factor, max_factor)
-    dt_next = dt * factor
     note = None
     if not accept:
-        note = "Step rejected; consider reducing dt or using a stiffer method."
+        # A rejected step must never be retried with a larger dt. The PI history
+        # term is meant for accepted steps only (a large prev_error would grow
+        # dt here), so rejections use the elementary controller, capped at 1.
+        factor = min(factor, 1.0)
+        note = (
+            "Step rejected; retry the same step with dt_next. If rejections "
+            "repeat, consider a stiffer method."
+        )
+    dt_next = dt * factor
+    if not math.isfinite(dt_next) or dt_next <= 0:
+        raise ValueError("dt_next is outside the floating-point range; check dt and error_norm")
 
     return {
         "accept": accept,

@@ -110,7 +110,7 @@ def compute_h_refinement(spacings, values, expected_order=None):
             avg = (abs(p1) + abs(p2)) / 2.0
             if avg > 0 and abs(p1 - p2) / avg > 0.5:
                 in_asymptotic_range = False
-                notes.append("Pre-asymptotic behavior detected: observed order varies >50%% between consecutive pairs")
+                notes.append("Pre-asymptotic behavior detected: observed order varies >50% between consecutive pairs")
                 break
         # A non-positive observed order means the solution is not converging.
         if mean_order is not None and mean_order <= 0:
@@ -147,6 +147,9 @@ def compute_h_refinement(spacings, values, expected_order=None):
         # expected_order was validated as positive and finite on entry.
         richardson_extrapolated_value = f_fine + (f_fine - f_next) / (r ** expected_order - 1)
         notes.append("Richardson extrapolation used expected order (no observed order available)")
+
+    if richardson_extrapolated_value is not None and not math.isfinite(richardson_extrapolated_value):
+        raise ValueError("extrapolated value is outside the floating-point range")
 
     # Convergence assessment
     convergence_assessment = "unknown"
@@ -234,6 +237,9 @@ def main():
         result = compute_h_refinement(spacings, values, args.expected_order)
     except ValueError as exc:
         print("Error: %s" % exc, file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     if args.json:

@@ -3,7 +3,8 @@ import argparse
 import json
 import math
 import sys
-from typing import Dict, List, Optional
+from fractions import Fraction
+from typing import Dict, List, Optional, Tuple
 
 
 def fornberg_coefficients(x: List[float], x0: float, m: int) -> List[float]:
@@ -12,13 +13,16 @@ def fornberg_coefficients(x: List[float], x0: float, m: int) -> List[float]:
         raise ValueError("x list must be non-empty")
     if m < 0:
         raise ValueError("m must be non-negative")
-    c = [[0.0 for _ in range(m + 1)] for _ in range(n)]
-    c[0][0] = 1.0
-    c1 = 1.0
+    # Work in the number type of x, so Fraction nodes give exact coefficients.
+    one = x[0] - x[0] + 1
+    zero = one - one
+    c = [[zero for _ in range(m + 1)] for _ in range(n)]
+    c[0][0] = one
+    c1 = one
     c4 = x[0] - x0
     for i in range(1, n):
         mn = min(i, m)
-        c2 = 1.0
+        c2 = one
         c5 = c4
         c4 = x[i] - x0
         for j in range(i):
@@ -69,6 +73,31 @@ def stencil_offsets(order: int, accuracy: int, scheme: str) -> List[int]:
     return list(range(0, -points, -1))
 
 
+def describe_offsets(offsets: List[int], order: int) -> Tuple[int, str]:
+    """Return the true accuracy order and the orientation of a stencil.
+
+    The coefficients are recomputed exactly on a unit grid. The first Taylor
+    moment sum(c_i * o_i^k) beyond the derivative itself that does not vanish
+    is the leading truncation term, so the accuracy is k - order.
+    """
+    nodes = [Fraction(o) for o in offsets]
+    coeffs = fornberg_coefficients(nodes, Fraction(0), order)
+    accuracy = 0
+    for k in range(order + 1, order + len(offsets) + 2):
+        if sum(c * o ** k for c, o in zip(coeffs, nodes)) != 0:
+            accuracy = k - order
+            break
+    if set(offsets) == {-o for o in offsets}:
+        scheme = "central"
+    elif min(offsets) >= 0:
+        scheme = "forward"
+    elif max(offsets) <= 0:
+        scheme = "backward"
+    else:
+        scheme = "biased"
+    return accuracy, scheme
+
+
 def generate_stencil(
     order: int,
     accuracy: int,
@@ -78,6 +107,9 @@ def generate_stencil(
 ) -> Dict[str, object]:
     if not math.isfinite(dx) or dx <= 0:
         raise ValueError("dx must be positive")
+    if order <= 0:
+        raise ValueError("order must be positive")
+    custom = offsets is not None
     if offsets is None:
         offsets = stencil_offsets(order, accuracy, scheme)
     if not offsets:
@@ -89,14 +121,32 @@ def generate_stencil(
     if order >= len(offsets):
         raise ValueError("number of offsets must exceed derivative order")
 
-    x = [float(o) * dx for o in offsets]
-    coeffs = fornberg_coefficients(x, 0.0, order)
+    notes: List[str] = []
+    if custom:
+        # --accuracy and --scheme describe a generated stencil. For explicit
+        # offsets report what the points actually deliver.
+        true_accuracy, true_scheme = describe_offsets(offsets, order)
+        if true_accuracy != accuracy:
+            notes.append(
+                f"The supplied offsets give accuracy order {true_accuracy}, "
+                f"not the requested {accuracy}."
+            )
+        accuracy, scheme = true_accuracy, true_scheme
+
+    try:
+        x = [float(o) * dx for o in offsets]
+        coeffs = fornberg_coefficients(x, 0.0, order)
+    except (OverflowError, ZeroDivisionError):
+        coeffs = [math.inf]
+    if not all(math.isfinite(c) for c in coeffs):
+        raise ValueError("coefficients are outside the floating-point range for this dx")
     return {
         "offsets": offsets,
         "coefficients": coeffs,
         "order": order,
         "accuracy": accuracy,
         "scheme": scheme,
+        "notes": notes,
     }
 
 
@@ -163,6 +213,9 @@ def main() -> None:
     print("Stencil")
     print(f"  offsets: {result['offsets']}")
     print(f"  coefficients: {result['coefficients']}")
+    print(f"  accuracy: {result['accuracy']} ({result['scheme']})")
+    for note in result["notes"]:
+        print(f"  note: {note}")
 
 
 if __name__ == "__main__":

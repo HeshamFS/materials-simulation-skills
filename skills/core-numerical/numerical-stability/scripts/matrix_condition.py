@@ -142,7 +142,7 @@ def compute_condition(
 
 def main() -> None:
     args = parse_args()
-    if not os.path.exists(args.matrix):
+    if not os.path.isfile(args.matrix):
         print(f"Matrix not found: {args.matrix}", file=sys.stderr)
         sys.exit(2)
 
@@ -150,7 +150,7 @@ def main() -> None:
         norm = parse_norm(args.norm)
         matrix = load_matrix(args.matrix, args.delimiter)
         results = compute_condition(matrix, norm, args.symmetry_tol, args.skip_eigs)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(2)
 

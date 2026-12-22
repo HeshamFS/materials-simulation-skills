@@ -44,6 +44,8 @@ def compute_quality(
     is_2d = dz is None
     sizes = [dx, dy] if is_2d else [dx, dy, dz]
     aspect_ratio = max(sizes) / min(sizes)
+    if not math.isfinite(aspect_ratio):
+        raise ValueError("aspect ratio is outside the floating-point range; check the cell sizes")
 
     # True angular skewness of an axis-aligned rectangular cell is 0: every
     # interior angle is exactly 90 deg. Do NOT confuse this with elongation.
@@ -92,6 +94,9 @@ def main() -> None:
         result = compute_quality(args.dx, args.dy, args.dz)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
         sys.exit(2)
 
     payload = {

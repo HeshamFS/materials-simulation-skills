@@ -40,7 +40,7 @@ class TestNonlinearSolverSelector(unittest.TestCase):
         self.assertIn("Newton-Krylov (GMRES)", result["recommended"])
 
     def test_lbfgs_no_jacobian_memory_limited(self):
-        """Test that L-BFGS is recommended when no Jacobian and memory limited."""
+        """Test that L-BFGS is recommended for minimization when memory limited."""
         result = self.mod.select_solver(
             jacobian_available=False,
             jacobian_expensive=False,
@@ -50,11 +50,12 @@ class TestNonlinearSolverSelector(unittest.TestCase):
             constraint_type="none",
             memory_limited=True,
             high_accuracy=False,
+            problem_type="optimization",
         )
         self.assertIn("L-BFGS", result["recommended"])
 
     def test_bfgs_no_jacobian_smooth(self):
-        """Test that BFGS is recommended for smooth problems without Jacobian."""
+        """Test that BFGS is recommended for smooth minimization without Jacobian."""
         result = self.mod.select_solver(
             jacobian_available=False,
             jacobian_expensive=False,
@@ -64,6 +65,7 @@ class TestNonlinearSolverSelector(unittest.TestCase):
             constraint_type="none",
             memory_limited=False,
             high_accuracy=False,
+            problem_type="optimization",
         )
         self.assertIn("BFGS", result["recommended"])
 

@@ -88,6 +88,8 @@ def compute_richardson_extrapolation(spacings, values, order):
 
     extrapolated_value = f_fine + (f_fine - f_coarse) / (r ** order - 1)
     error_estimate = abs(f_fine - f_coarse) / (r ** order - 1)
+    if not (math.isfinite(extrapolated_value) and math.isfinite(error_estimate)):
+        raise ValueError("extrapolated value is outside the floating-point range")
     relative_error_estimate = error_estimate / abs(extrapolated_value) if extrapolated_value != 0 else None
 
     result = {
@@ -142,9 +144,12 @@ def main():
     except ValueError as exc:
         print("Error: %s" % exc, file=sys.stderr)
         sys.exit(2)
+    except ArithmeticError as exc:
+        print(f"Inputs are outside the floating-point range: {exc}", file=sys.stderr)
+        sys.exit(2)
 
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, allow_nan=False))
     else:
         r = result["results"]
         print("Richardson Extrapolation")

@@ -132,7 +132,7 @@ def monitor_residuals(
                 recommendations.append("Try stronger preconditioner or different solver.")
 
         # Check for divergence
-        if n >= 2 and residuals[-1] > residuals[0] * 1.5:
+        if not converged and residuals[-1] > residuals[0] * 1.5:
             patterns_detected.append("diverging")
             alerts.append("Residuals are increasing; solver is diverging!")
             recommendations.append("Reduce step size, check Jacobian, or add regularization.")

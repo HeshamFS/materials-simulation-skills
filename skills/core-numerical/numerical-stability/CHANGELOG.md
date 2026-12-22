@@ -2,6 +2,12 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `cfl_checker.py`: exit 2 instead of a traceback or `Infinity` in the JSON output.
+- `matrix_condition.py`: a directory passed as `--matrix` exits 2.
+
 ## [1.2.3] - 2026-10-19
 
 ### Added

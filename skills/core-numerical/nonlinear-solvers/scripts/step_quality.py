@@ -13,6 +13,7 @@ def evaluate_step(
     step_norm: float,
     gradient_norm: float,
     trust_radius: Optional[float] = None,
+    max_trust_radius: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Evaluate step quality for trust region management.
 
@@ -22,6 +23,7 @@ def evaluate_step(
         step_norm: Norm of the step taken
         gradient_norm: Norm of gradient at current point
         trust_radius: Current trust radius (if using trust region)
+        max_trust_radius: Optional upper bound for the radius (same units)
 
     Returns:
         Dictionary with step quality assessment and recommendations
@@ -49,6 +51,14 @@ def evaluate_step(
             raise ValueError("trust_radius must be finite")
         if trust_radius <= 0:
             raise ValueError("trust_radius must be positive")
+
+    if max_trust_radius is not None:
+        if trust_radius is None:
+            raise ValueError("max_trust_radius requires trust_radius")
+        if not math.isfinite(max_trust_radius) or max_trust_radius <= 0:
+            raise ValueError("max_trust_radius must be positive and finite")
+        if trust_radius > max_trust_radius:
+            raise ValueError("trust_radius must be <= max_trust_radius")
 
     notes: List[str] = []
 
@@ -101,9 +111,19 @@ def evaluate_step(
             suggested_trust_radius = trust_radius * 0.5
             notes.append("Shrinking trust radius.")
         elif ratio > 0.75 and step_norm >= 0.9 * trust_radius:
-            trust_radius_action = "expand"
-            suggested_trust_radius = min(trust_radius * 2.0, 100.0)
-            notes.append("Expanding trust radius as step hit boundary.")
+            # The radius carries the units of x, so there is no universal cap:
+            # only a caller-supplied maximum limits the growth.
+            suggested_trust_radius = trust_radius * 2.0
+            if max_trust_radius is not None:
+                suggested_trust_radius = min(suggested_trust_radius, max_trust_radius)
+            if not math.isfinite(suggested_trust_radius):
+                raise ValueError("trust_radius is too large to expand")
+            if suggested_trust_radius > trust_radius:
+                trust_radius_action = "expand"
+                notes.append("Expanding trust radius as step hit boundary.")
+            else:
+                trust_radius_action = "maintain"
+                notes.append("Trust radius is already at its maximum.")
         else:
             trust_radius_action = "maintain"
             suggested_trust_radius = trust_radius
@@ -175,6 +195,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Current trust radius (optional)",
     )
+    parser.add_argument(
+        "--max-trust-radius",
+        type=float,
+        default=None,
+        help="Upper bound for the trust radius (optional; default: no bound)",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     return parser.parse_args()
 
@@ -189,6 +215,7 @@ def main() -> None:
             step_norm=args.step_norm,
             gradient_norm=args.gradient_norm,
             trust_radius=args.trust_radius,
+            max_trust_radius=args.max_trust_radius,
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
