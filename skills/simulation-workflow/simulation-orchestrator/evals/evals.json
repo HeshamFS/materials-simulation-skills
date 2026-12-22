@@ -58,7 +58,7 @@
             {"path": "parameter_space.dt.0", "op": "approx", "value": 0.00894674, "rel_tol": 1e-5},
             {"path": "parameter_space.kappa.0", "op": "approx", "value": 0.44860772, "rel_tol": 1e-5},
             {"path": "parameter_space.W.0", "op": "approx", "value": 1.44379586, "rel_tol": 1e-5},
-            {"path": "parameter_space.M.3", "op": "approx", "value": 5.57e-06, "rel_tol": 1e-4}
+            {"path": "parameter_space.M.3", "op": "approx", "value": 5.565251625e-06, "rel_tol": 1e-5}
           ]
         }
       ]

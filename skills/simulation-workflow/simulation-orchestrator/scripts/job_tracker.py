@@ -31,8 +31,11 @@ def load_campaign(config_dir: str) -> Dict[str, Any]:
     campaign_path = os.path.join(config_dir, "campaign.json")
     if not os.path.exists(campaign_path):
         raise ValueError(f"Campaign not found: {campaign_path}")
-    with open(campaign_path, "r") as f:
-        return json.load(f)
+    with open(campaign_path, "r", encoding="utf-8") as f:
+        campaign = json.load(f)
+    if not isinstance(campaign, dict) or not isinstance(campaign.get("jobs"), list):
+        raise ValueError(f"Campaign file must be an object with a 'jobs' list: {campaign_path}")
+    return campaign
 
 
 def save_campaign(config_dir: str, campaign: Dict[str, Any]) -> None:
@@ -40,6 +43,17 @@ def save_campaign(config_dir: str, campaign: Dict[str, Any]) -> None:
     campaign_path = os.path.join(config_dir, "campaign.json")
     with open(campaign_path, "w") as f:
         json.dump(campaign, f, indent=2)
+
+
+def derived_result_name(config_file: str) -> Optional[str]:
+    """Result name that mirrors a config name: config_0001.json -> result_0001.json.
+
+    Returns None when the config does not follow that convention. Otherwise the
+    config file itself would be taken for the job's result.
+    """
+    head, tail = os.path.split(config_file)
+    renamed = tail.replace("config_", "result_")
+    return os.path.join(head, renamed) if renamed != tail else None
 
 
 def detect_job_status(
@@ -71,11 +85,13 @@ def detect_job_status(
     result_patterns = [
         f"result_{job_id}.json",
         f"{job_id}_result.json",
-        job["config_file"].replace("config_", "result_").replace(".json", ".json"),
     ]
+    derived = derived_result_name(job["config_file"])
+    if derived:
+        result_patterns.append(derived)
 
     if result_pattern:
-        result_patterns.insert(0, result_pattern.format(job_id=job_id))
+        result_patterns.insert(0, result_pattern.replace("{job_id}", job_id))
 
     # Check for error markers
     error_patterns = [
@@ -146,6 +162,9 @@ def update_all_jobs(
         Summary of status changes
     """
     campaign = load_campaign(config_dir)
+    if result_pattern is None:
+        # Fall back to the pattern given at campaign_manager.py --action init.
+        result_pattern = campaign.get("output_pattern")
 
     changes = {"updated": 0, "unchanged": 0}
     status_counts = {"pending": 0, "running": 0, "completed": 0, "failed": 0}
@@ -218,6 +237,14 @@ def mark_job_status(
     for i, job in enumerate(campaign["jobs"]):
         if job["job_id"] == job_id:
             job["status"] = status
+            if status in ["pending", "running"]:
+                # A job that is queued or running again has no outcome yet. A
+                # leftover exit code would turn it back into "failed".
+                job["end_time"] = None
+                job["exit_code"] = None
+                job["output_file"] = None
+            if status == "pending":
+                job["start_time"] = None
             if status == "running" and job["start_time"] is None:
                 job["start_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
             if status in ["completed", "failed"] and job["end_time"] is None:
@@ -318,10 +345,10 @@ def main() -> None:
                     print(f"Exit code: {result['exit_code']}")
 
         else:
-            print("Specify --update, --job-id, or --mark-status", file=sys.stderr)
-            sys.exit(1)
+            print("Specify --update, --job-id, or --mark-status with --job-id", file=sys.stderr)
+            sys.exit(2)
 
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
 

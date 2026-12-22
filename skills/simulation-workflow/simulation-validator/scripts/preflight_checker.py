@@ -32,12 +32,14 @@ def get_free_disk_space_gb(path: str) -> Optional[float]:
             import ctypes
 
             free_bytes = ctypes.c_ulonglong(0)
-            ctypes.windll.kernel32.GetDiskFreeSpaceExW(
+            ok = ctypes.windll.kernel32.GetDiskFreeSpaceExW(
                 ctypes.c_wchar_p(os.path.abspath(path)),
                 None,
                 None,
                 ctypes.pointer(free_bytes),
             )
+            if not ok:
+                return None  # call failed; 0 would read as "disk full"
             return free_bytes.value / (1024**3)
         else:
             # Unix-like: use os.statvfs
@@ -52,7 +54,10 @@ def load_config(path: str) -> Dict[str, object]:
         raise ValueError(f"Config not found: {path}")
     if path.endswith(".json"):
         with open(path, "r", encoding="utf-8") as handle:
-            return json.load(handle)
+            loaded = json.load(handle)
+        if not isinstance(loaded, dict):
+            raise ValueError(f"Config root must be a JSON object: {path}")
+        return loaded
     # Minimal YAML-like fallback: key: value per line
     config: Dict[str, object] = {}
     with open(path, "r", encoding="utf-8") as handle:
@@ -64,7 +69,10 @@ def load_config(path: str) -> Dict[str, object]:
                 continue
             key, value = line.split(":", 1)
             key = key.strip()
-            value = value.strip()
+            # Drop a trailing comment ("dt: 0.01  # seconds") and quotes
+            value = re.split(r"\s#", value, maxsplit=1)[0].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
             try:
                 if "." in value or "e" in value.lower():
                     parsed = float(value)
@@ -143,6 +151,8 @@ def preflight_check(
     for key in required:
         if key not in config and key not in params:
             blockers.append(f"Missing required parameter: {key}")
+        elif config.get(key, params.get(key)) is None:
+            blockers.append(f"Required parameter has no value: {key}")
 
     for key, (min_val, max_val) in ranges.items():
         value = config.get(key, params.get(key))
@@ -154,7 +164,10 @@ def preflight_check(
         except (TypeError, ValueError):
             blockers.append(f"Non-numeric value for {key}.")
             continue
-        if numeric < min_val or numeric > max_val:
+        if not math.isfinite(numeric):
+            # NaN compares false with everything, so it would pass the range test
+            blockers.append(f"{key} is not a finite number.")
+        elif numeric < min_val or numeric > max_val:
             blockers.append(f"{key} out of range [{min_val}, {max_val}].")
 
     # Resolve the output target. A CLI --output-dir override stays CWD-relative;
@@ -259,7 +272,7 @@ def main() -> None:
             min_free_gb=args.min_free_gb,
             config_dir=config_dir,
         )
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(2)
 

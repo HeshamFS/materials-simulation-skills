@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.1.4"
+  version: "1.1.5"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -283,7 +283,7 @@ Before trusting a campaign's `best_run` or summary statistics, record concrete e
 - [ ] Reconciled job accounting from `result_aggregator.py --json`: recorded `summary.total_jobs`, `summary.completed`, and `summary.failed`, and confirmed `completed + failed == total_jobs`. Any shortfall means runs were silently skipped (missing result file or `extract_metric` returned `None`) and must be investigated, not ignored.
 - [ ] Confirmed `completed > 0` and that the recorded `summary.metric` matches the field the solver actually writes. A typo'd or absent metric makes `extract_metric` return `None`, yielding zero completed runs with no error.
 - [ ] Recorded `summary.minimize` and confirmed it matches the intended direction (default minimize; `--maximize` for yield/accuracy/throughput) before quoting `best_run`.
-- [ ] Did NOT treat `job_tracker.py` "completed" as physical success: it flags a job completed purely from a result-file's existence and stamps `exit_code` 0 — independently checked the run's real exit status / solver logs for non-zero codes or NaN/Inf output.
+- [ ] Did NOT treat `job_tracker.py` "completed" as physical success: it infers completion from a readable result JSON and leaves `exit_code` unknown — independently checked the run's real exit status / solver logs for non-zero codes or NaN/Inf output.
 - [ ] Applied an outlier/sanity check to the metric values (e.g. Tukey 1.5x IQR from `references/aggregation_methods.md`) and confirmed `best_run.value` is physically plausible, not a crashed run that emitted a spurious extremum.
 - [ ] For LHS sweeps, recorded the `--seed` used and saved `manifest.json` (parameter bounds, `total_runs`, `parameter_space`) so the sample set is reproducible.
 
@@ -291,7 +291,7 @@ Before trusting a campaign's `best_run` or summary statistics, record concrete e
 
 | Tempting shortcut | Why it's wrong / what to do |
 |-------------------|------------------------------|
-| "The job tracker says completed, so the run succeeded." | `job_tracker.py` marks "completed" whenever a result file *exists* and hard-codes `exit_code` 0 — it never reads the actual exit code. A crashed run that wrote a partial result file looks identical to a clean one. Check the solver's real exit status and output validity. |
+| "The job tracker says completed, so the run succeeded." | `job_tracker.py` infers "completed" from a readable result JSON; it never sees the actual exit code (`exit_code` stays unknown). A run that crashed after writing its result looks identical to a clean one. Check the solver's real exit status and output validity. |
 | "`completed` is high, so I have all my results." | Jobs with a missing result file or a metric that `extract_metric` can't read are silently skipped — neither counted as `completed` nor `failed`. Reconcile `completed + failed` against `total_jobs`; a gap means lost runs. |
 | "Aggregation returned a `best_run`, so that's the optimum." | By default the aggregator *minimizes*. If higher is better you must pass `--maximize`, or `best_run` is the worst point. Always record `summary.minimize` and confirm the direction. |
 | "I swept `kappa`, so the runs vary." | `sweep_generator.py` writes by key path. If the base config nests the value under `parameters.kappa` but you sweep the bare name `kappa`, every config keeps the original nested value and gains an unused top-level key — the sweep is scientifically meaningless. Sweep the exact dotted path the solver reads. |
@@ -343,6 +343,7 @@ Before trusting a campaign's `best_run` or summary statistics, record concrete e
 
 ## Version History
 
+- **v1.1.5** (2026-12-22): Prevent false completions, lost progress and silently dropped runs.
 - **v1.1.4** (2026-10-19): Preserve failure evidence and unknown exit codes, reject corrupt outputs, and retain small physical statistics without rounding.
 
 See `CHANGELOG.md` for the authoritative, dated history. Summary:

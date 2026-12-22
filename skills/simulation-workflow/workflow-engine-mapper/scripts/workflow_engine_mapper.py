@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from typing import Dict, List
 
@@ -12,6 +13,10 @@ from typing import Dict, List
 MAX_RUNS = 1_000_000
 MAX_TASK_LEN = 2000
 MAX_FIELD_LEN = 100
+
+# Whole words, so "electrostatic", "bandwidth" or "Germany" do not set the DAG.
+BRANCH_WORDS = re.compile(r"\b(?:[lp]?dos|band(?!width)\w*|phonon\w*|(?<!quasi-)static)\b")
+SWEEP_WORDS = re.compile(r"\b(?:screen\w*|sweep\w*|campaigns?|many|batch\w*)\b")
 
 
 def _positive_int(value: int, name: str) -> int:
@@ -67,8 +72,8 @@ def recommend_engine(
         engine = "jobflow"
 
     task_lower = task.lower()
-    branch = any(word in task_lower for word in ["dos", "band", "phonon", "static"])
-    sweep = any(word in task_lower for word in ["screen", "sweep", "campaign", "many", "batch"])
+    branch = bool(BRANCH_WORDS.search(task_lower))
+    sweep = bool(SWEEP_WORDS.search(task_lower))
     if branch and sweep:
         dag_pattern = "map over structures -> (relax -> static -> property branches) -> collect -> rank"
     elif sweep:

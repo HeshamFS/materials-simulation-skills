@@ -2,6 +2,15 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.2.4] - 2026-12-22
+
+### Fixed
+- `preflight_checker.py`: NaN and null values block; YAML comments and quotes are handled; a failed Windows disk query is no longer read as a full disk.
+- `failure_diagnoser.py`: settings such as `max_iter = 100`, "divergence-free", "exploring" and norm names such as `L_inf` are not failures.
+- `runtime_monitor.py`: residuals that grow step by step raise an alert; Fortran exponents (`1.0D-03`) are read.
+- `result_validator.py`: relative mass drift has no hidden 1e-12 scale, so losses in small units are found; with a zero initial mass the tolerance applies to the drift itself.
+- Logs that are not UTF-8 no longer cause a traceback.
+
 ## [1.2.3] - 2026-10-19
 
 ### Added

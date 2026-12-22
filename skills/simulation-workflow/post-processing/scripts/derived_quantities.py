@@ -163,12 +163,9 @@ def compute_volume_fraction(
     if not values:
         return {"volume_fraction": None, "count_above": 0, "total": 0}
 
-    # Check for NaN/Inf values that would silently corrupt results
-    for v in values:
-        if not math.isfinite(v):
-            raise ValueError(
-                f"Field contains non-finite value ({v}); cannot compute volume fraction"
-            )
+    # Missing (null), non-numeric or NaN/Inf samples would silently change the
+    # total, so the whole field must be numeric and finite.
+    _field_array(field)
 
     if above:
         count = sum(1 for v in values if v >= threshold)
@@ -244,10 +241,10 @@ def compute_interface_area(
 
     # For 1D, count crossings
     if len(shape) == 1:
-        crossings = 0
-        for i in range(len(field) - 1):
-            if (field[i] - threshold) * (field[i + 1] - threshold) < 0:
-                crossings += 1
+        # Compare the sides of the threshold, skipping samples that lie exactly
+        # on it: 0, 0.5, 1 crosses 0.5 once.
+        sides = [v > threshold for v in _field_array(field).tolist() if v != threshold]
+        crossings = sum(a != b for a, b in zip(sides, sides[1:]))
         return {
             "threshold": threshold,
             "crossings": crossings,
@@ -308,13 +305,8 @@ def compute_gradient_magnitude(
     spacing: Dict[str, float]
 ) -> Dict[str, Any]:
     """Compute gradient magnitude of field."""
-    # Check for NaN/Inf in input field
-    flat = flatten_field(field)
-    for v in flat:
-        if not math.isfinite(v):
-            raise ValueError(
-                f"Field contains non-finite value ({v}); cannot compute gradient"
-            )
+    # Reject missing, non-numeric, NaN/Inf and ragged input
+    _field_array(field)
 
     shape = get_field_shape(field)
 
@@ -406,8 +398,15 @@ def compute_integral(field, spacing):
 
 
 def compute_total_variation(field: List, spacing: Dict[str, float]) -> Dict[str, Any]:
-    """Compute total variation (sum of absolute gradients)."""
+    """Compute the (anisotropic) total variation, the integral of |grad f|_1.
+
+    In 1D that is the sum of absolute differences. In 2D each difference stands
+    for a strip of the domain and is weighted by the spacing across it, so the
+    value converges under grid refinement instead of growing with the grid.
+    """
     shape = get_field_shape(field)
+    if 0 not in shape:
+        _field_array(field)
 
     if len(shape) == 1:
         dx = spacing["dx"]
@@ -424,11 +423,11 @@ def compute_total_variation(field: List, spacing: Dict[str, float]) -> Dict[str,
 
         for j in range(ny):
             for i in range(nx - 1):
-                tv += abs(field[j][i + 1] - field[j][i])
+                tv += abs(field[j][i + 1] - field[j][i]) * spacing["dy"]
 
         for j in range(ny - 1):
             for i in range(nx):
-                tv += abs(field[j + 1][i] - field[j][i])
+                tv += abs(field[j + 1][i] - field[j][i]) * spacing["dx"]
 
         domain_area = (nx * spacing["dx"]) * (ny * spacing["dy"])
         return {
@@ -533,18 +532,18 @@ def main():
         # Load data
         if not os.path.exists(args.input):
             print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         data = load_json_file(args.input)
 
         # Validate and get field data
         if not FIELD_NAME_PATTERN.match(args.field):
             print(f"Error: Invalid field name: {args.field!r}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
         field = get_field_data(data, args.field)
         if field is None:
             print(f"Error: Field '{args.field}' not found", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         shape = get_field_shape(field)
 
@@ -576,6 +575,9 @@ def main():
         else:
             func = QUANTITY_FUNCTIONS[args.quantity]
             result = func(field, spacing)
+
+        if "error" in result:
+            raise ValueError(f"{result['error']} (field shape {shape})")
 
         # Add metadata
         result["source_file"] = args.input
@@ -645,7 +647,7 @@ def main():
 
             print(f"\nMethod: {result.get('method', 'N/A')}")
 
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+    except (OSError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
     except Exception as e:

@@ -43,7 +43,10 @@ def load_manifest(config_dir: str) -> Dict[str, Any]:
     if not os.path.exists(manifest_path):
         raise ValueError(f"Manifest not found: {manifest_path}")
     with open(manifest_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+        manifest = json.load(f)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("configs"), list):
+        raise ValueError(f"Manifest must be an object with a 'configs' list: {manifest_path}")
+    return manifest
 
 
 def load_campaign(config_dir: str) -> Dict[str, Any]:
@@ -52,7 +55,10 @@ def load_campaign(config_dir: str) -> Dict[str, Any]:
     if not os.path.exists(campaign_path):
         raise ValueError("Campaign not initialized. Run with --action init first.")
     with open(campaign_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+        campaign = json.load(f)
+    if not isinstance(campaign, dict) or not isinstance(campaign.get("jobs"), list):
+        raise ValueError(f"Campaign file must be an object with a 'jobs' list: {campaign_path}")
+    return campaign
 
 
 def save_campaign(config_dir: str, campaign: Dict[str, Any]) -> None:
@@ -91,7 +97,10 @@ def _validate_command_template(template: str) -> None:
 
 
 def init_campaign(
-    config_dir: str, command_template: str, output_pattern: Optional[str] = None
+    config_dir: str,
+    command_template: str,
+    output_pattern: Optional[str] = None,
+    force: bool = False,
 ) -> Dict[str, Any]:
     """Initialize a new campaign from sweep configurations.
 
@@ -99,6 +108,7 @@ def init_campaign(
         config_dir: Directory containing sweep configs and manifest
         command_template: Command to run, with {config} placeholder
         output_pattern: Pattern for output files (optional)
+        force: Replace an existing campaign that already has recorded progress
 
     Returns:
         Campaign state dictionary
@@ -108,6 +118,16 @@ def init_campaign(
     """
     _validate_command_template(command_template)
     manifest = load_manifest(config_dir)
+
+    # Initializing again resets every job to pending. That is harmless for a
+    # campaign that has not started, but would erase recorded progress.
+    if not force and os.path.exists(os.path.join(config_dir, "campaign.json")):
+        started = [j for j in load_campaign(config_dir)["jobs"] if j.get("status") != "pending"]
+        if started:
+            raise ValueError(
+                f"Campaign already has {len(started)} job(s) with recorded progress in "
+                f"{config_dir}. Use --force to discard it and start over."
+            )
 
     campaign_id = generate_campaign_id()
 
@@ -258,6 +278,11 @@ def parse_args() -> argparse.Namespace:
         help="Filter jobs by status (for list action)",
     )
     parser.add_argument(
+        "--force",
+        action="store_true",
+        help="For init: replace a campaign that already has recorded progress",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Output in JSON format",
@@ -274,6 +299,7 @@ def main() -> None:
                 config_dir=args.config_dir,
                 command_template=args.command,
                 output_pattern=args.output_pattern,
+                force=args.force,
             )
             if args.json:
                 output = {
@@ -309,7 +335,7 @@ def main() -> None:
                 for job in jobs:
                     print(f"{job['job_id']}: {job['status']} - {job['config_file']}")
 
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
 

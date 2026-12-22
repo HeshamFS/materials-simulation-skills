@@ -281,7 +281,7 @@ def main():
                 for warning in profile['warnings']:
                     print(f"  - {warning}")
 
-    except (FileNotFoundError, ValueError) as e:
+    except (OSError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:

@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -27,6 +28,9 @@ VALID_SECTIONS = frozenset({
     "summary", "statistics", "convergence", "validation",
     "files", "parameters", "all",
 })
+
+# A residual or error history has converged when it ends at or below this.
+DEFAULT_RESIDUAL_TOLERANCE = 1e-6
 
 
 def _validate_file_size(filepath: str) -> None:
@@ -43,6 +47,14 @@ def load_json_file(filepath: str) -> Dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"JSON root must be an object: {filepath}")
     return data
+
+
+def natural_key(name: str) -> List[Any]:
+    """Sort key that orders embedded numbers by value: field_9 before field_10."""
+    return [
+        (0, int(part), "") if part.isdecimal() else (1, 0, part)
+        for part in re.split(r"([0-9]+)", name)
+    ]
 
 
 def find_data_files(directory: str) -> Dict[str, List[str]]:
@@ -84,7 +96,7 @@ def find_data_files(directory: str) -> Dict[str, List[str]]:
 
     # Sort files
     for key in files:
-        files[key] = sorted(files[key])
+        files[key] = sorted(files[key], key=natural_key)
 
     return files
 
@@ -166,16 +178,18 @@ def analyze_field_files(directory: str, files: List[str]) -> Dict[str, Any]:
                 if resolved is None:
                     continue
                 flat = flatten_list(resolved)
-                if flat and all(
-                    isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-                    for x in flat
-                ):
+                invalid = count_invalid(resolved)
+                if flat or invalid:
                     analysis["final_state"][key] = {
-                        "min": min(flat),
-                        "max": max(flat),
-                        "mean": sum(flat) / len(flat),
+                        "min": min(flat) if flat else None,
+                        "max": max(flat) if flat else None,
+                        "mean": sum(flat) / len(flat) if flat else None,
                         "count": len(flat)
                     }
+                    # Statistics cover the finite samples only; say how many
+                    # samples were NaN, Inf or missing.
+                    if invalid:
+                        analysis["final_state"][key]["invalid_samples"] = invalid
         except Exception:
             # The final-state summary is best effort: an unreadable or malformed
             # field file leaves it empty instead of failing the whole report.
@@ -212,6 +226,12 @@ def iter_field_candidates(data: Dict[str, Any]):
         yield key, value
 
 
+def is_residual(name: str) -> bool:
+    """True for solver residual and error histories."""
+    lower = name.lower()
+    return "residual" in lower or "error" in lower
+
+
 def resolve_field_values(value: Any) -> Optional[Any]:
     """Resolve a candidate field value to its numeric data, or None.
 
@@ -227,8 +247,17 @@ def resolve_field_values(value: Any) -> Optional[Any]:
     return None
 
 
-def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
-    """Analyze history/convergence files."""
+def analyze_history_files(
+    directory: str,
+    files: List[str],
+    residual_tolerance: float = DEFAULT_RESIDUAL_TOLERANCE
+) -> Dict[str, Any]:
+    """Analyze history/convergence files.
+
+    Residuals and errors are converged when the final value is at or below
+    residual_tolerance: a flat residual above it is a stalled solver. Physical
+    quantities (energy, mass) are converged when they have stopped changing.
+    """
     analysis = {
         "count": len(files),
         "quantities": [],
@@ -271,16 +300,25 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
                         if not all(valid):
                             analysis["convergence"][key]["invalid_samples"] = valid.count(False)
 
-                        # A missing or non-finite recent sample (e.g. a run that
-                        # diverged to NaN) can never count as converged.
-                        if not all(valid[-10:]):
-                            analysis["convergence"][key]["converged"] = False
-                        elif len(values) > 10:
+                        entry = analysis["convergence"][key]
+                        flat_tail = None
+                        if len(values) > 10:
                             recent = values[-10:]
                             mean = sum(recent) / len(recent)
                             var = sum((v - mean) ** 2 for v in recent) / len(recent)
                             rel_var = math.sqrt(var) / abs(mean) if mean != 0 else 0
-                            analysis["convergence"][key]["converged"] = rel_var < 0.01
+                            flat_tail = rel_var < 0.01
+
+                        # A missing or non-finite recent sample (e.g. a run that
+                        # diverged to NaN) can never count as converged.
+                        if not all(valid[-10:]):
+                            entry["converged"] = False
+                        elif is_residual(key):
+                            entry["converged"] = abs(values[-1]) <= residual_tolerance
+                            entry["tolerance"] = residual_tolerance
+                            entry["stalled"] = bool(flat_tail) and not entry["converged"]
+                        elif flat_tail is not None:
+                            entry["converged"] = flat_tail
 
     except Exception:
         # The history summary is best effort: an unreadable or malformed history
@@ -290,8 +328,17 @@ def analyze_history_files(directory: str, files: List[str]) -> Dict[str, Any]:
     return analysis
 
 
+def count_invalid(data: Any) -> int:
+    """Count missing (null) and non-finite samples in a nested list."""
+    if isinstance(data, list):
+        return sum(count_invalid(item) for item in data)
+    if data is None:
+        return 1
+    return int(isinstance(data, float) and not math.isfinite(data))
+
+
 def flatten_list(data: Any) -> List[float]:
-    """Flatten nested list."""
+    """Flatten nested list, keeping the finite numbers only."""
     if not isinstance(data, list):
         if isinstance(data, (int, float)) and not isinstance(data, bool) and math.isfinite(data):
             return [float(data)]
@@ -383,7 +430,17 @@ def generate_validation_section(
     # Check for NaN/Inf in final state
     if field_analysis.get("final_state"):
         for field, stats in field_analysis["final_state"].items():
-            if stats.get("min") is not None:
+            if stats.get("invalid_samples"):
+                validation["checks"].append({
+                    "field": field,
+                    "check": "finite_values",
+                    "passed": False
+                })
+                validation["warnings"].append(
+                    f"{stats['invalid_samples']} NaN, Inf or missing values in field: {field}"
+                )
+                validation["passed"] = False
+            elif stats.get("min") is not None:
                 if math.isnan(stats["min"]) or math.isnan(stats["max"]):
                     validation["warnings"].append(f"NaN values in field: {field}")
                     validation["passed"] = False
@@ -402,7 +459,9 @@ def generate_validation_section(
         if "residual" in key.lower() or "error" in key.lower():
             if conv.get("final", 0) > conv.get("initial", 0):
                 validation["warnings"].append(f"Residual increased: {key}")
-            if not conv.get("converged", True):
+            if conv.get("stalled"):
+                validation["warnings"].append(f"Stalled above tolerance: {key}")
+            elif not conv.get("converged", True):
                 validation["warnings"].append(f"Not converged: {key}")
 
     return validation
@@ -410,7 +469,8 @@ def generate_validation_section(
 
 def generate_report(
     directory: str,
-    sections: List[str]
+    sections: List[str],
+    residual_tolerance: float = DEFAULT_RESIDUAL_TOLERANCE
 ) -> Dict[str, Any]:
     """Generate complete report."""
     # Find files
@@ -421,7 +481,9 @@ def generate_report(
 
     # Analyze data
     field_analysis = analyze_field_files(directory, files.get("field_files", []))
-    history_analysis = analyze_history_files(directory, files.get("history_files", []))
+    history_analysis = analyze_history_files(
+        directory, files.get("history_files", []), residual_tolerance
+    )
 
     # Build report
     report = {
@@ -471,6 +533,13 @@ def main():
              "summary,statistics,convergence,validation,files,parameters,all)"
     )
     parser.add_argument(
+        "--residual-tolerance",
+        type=float,
+        default=DEFAULT_RESIDUAL_TOLERANCE,
+        help="A residual or error history is converged when its final value is at "
+             f"or below this (default: {DEFAULT_RESIDUAL_TOLERANCE})"
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Output as JSON (implied if --output is .json)"
@@ -482,11 +551,11 @@ def main():
         # Validate input
         if not os.path.exists(args.input):
             print(f"Error: Directory not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         if not os.path.isdir(args.input):
             print(f"Error: Not a directory: {args.input}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
         # Parse and validate sections against the known allowlist.
         sections = [s.strip().lower() for s in args.sections.split(",") if s.strip()]
@@ -502,8 +571,11 @@ def main():
             )
             sys.exit(2)
 
+        if not math.isfinite(args.residual_tolerance) or args.residual_tolerance <= 0:
+            raise ValueError("--residual-tolerance must be a positive finite number")
+
         # Generate report
-        report = generate_report(args.input, sections)
+        report = generate_report(args.input, sections, args.residual_tolerance)
 
         # Determine output format
         output_json = args.json
@@ -524,6 +596,9 @@ def main():
             else:
                 print(format_report_text(report))
 
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
@@ -570,8 +645,11 @@ def format_report_text(report: Dict[str, Any]) -> str:
             lines.append("Final state statistics:")
             for field, stats in s["final_state_statistics"].items():
                 lines.append(f"  {field}:")
-                lines.append(f"    Range: [{stats['min']:.6g}, {stats['max']:.6g}]")
-                lines.append(f"    Mean: {stats['mean']:.6g}")
+                if stats["min"] is not None:
+                    lines.append(f"    Range: [{stats['min']:.6g}, {stats['max']:.6g}]")
+                    lines.append(f"    Mean: {stats['mean']:.6g}")
+                if stats.get("invalid_samples"):
+                    lines.append(f"    NaN, Inf or missing values: {stats['invalid_samples']}")
             lines.append("")
 
     if "convergence" in report:

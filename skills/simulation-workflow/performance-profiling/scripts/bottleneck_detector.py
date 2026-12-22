@@ -13,7 +13,10 @@ from typing import Dict, List, Optional
 MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
 
 # Keyword groups used both for per-type thresholds and recommendation routing.
-IO_KEYWORDS = ['io', 'i/o', 'write', 'output', 'save']
+# "io" itself is matched as a separate word (IO_WORD), never as a substring: it is
+# part of "iteration", "communication", "equation", "diffusion", ...
+IO_KEYWORDS = ['write', 'output', 'save']
+IO_WORD = re.compile(r'(?<![a-z])(?:mpi|file|disk|data|parallel)?[ _-]?i[/_ -]?o(?![a-z])')
 ASSEMBLY_KEYWORDS = ['assembly', 'assemble', 'build']
 SOLVER_KEYWORDS = ['solve', 'linear', 'iteration', 'cg', 'gmres']
 
@@ -32,11 +35,11 @@ def _classify_phase(name: str) -> str:
     """
     lowered = name.lower()
     norm = re.sub(r'[^a-z0-9]', '', lowered)
-    if any(k in norm for k in ('io', 'write', 'output', 'save')):
+    if IO_WORD.search(lowered) or any(k in norm for k in IO_KEYWORDS):
         return 'io'
-    if any(k in norm for k in ('assembly', 'assemble', 'build')):
+    if any(k in norm for k in ASSEMBLY_KEYWORDS):
         return 'assembly'
-    if any(k in norm for k in ('solve', 'linear', 'iteration', 'cg', 'gmres')):
+    if any(k in norm for k in SOLVER_KEYWORDS):
         return 'solver'
     return 'general'
 
@@ -132,8 +135,12 @@ def detect_timing_bottlenecks(timing_data: Dict, threshold: Optional[float] = No
     phases = payload.get('phases', []) if isinstance(payload, dict) else []
 
     for phase in phases:
+        if not isinstance(phase, dict):
+            raise ValueError("Each timing phase must be an object")
         percentage = phase.get('percentage', 0)
-        name = phase.get('name', '')
+        name = str(phase.get('name', ''))
+        if isinstance(percentage, bool) or not isinstance(percentage, (int, float)):
+            raise ValueError(f"Phase {name!r} needs a numeric percentage")
         category = _classify_phase(name)
         phase_threshold = threshold if threshold is not None else _phase_threshold(category)
         if percentage > phase_threshold:
@@ -254,7 +261,7 @@ def generate_recommendations(bottlenecks: List[Dict], timing_data: Optional[Dict
                     'issue': f"{bottleneck['phase']} dominates runtime ({bottleneck['value']:.1f}%)",
                     'strategies': [
                         'Use algebraic multigrid (AMG) preconditioner',
-                        'Tighten solver tolerance if over-solving',
+                        'Loosen solver tolerance if over-solving',
                         'Consider direct solver for small problems',
                         'Profile matrix assembly vs solve time'
                     ]
@@ -398,7 +405,7 @@ def main():
                 for strategy in rec['strategies']:
                     print(f"    - {strategy}")
 
-    except (FileNotFoundError, ValueError) as e:
+    except (OSError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:

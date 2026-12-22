@@ -62,6 +62,9 @@ Residual exploding: 1e+38
 diverge_pattern = re.compile(r'diverg|explo|unstable|blow.?up', re.IGNORECASE)
 ```
 
+These short patterns also match healthy lines ("divergence-free", "max divergence:
+1e-12", "exploring"). `failure_diagnoser.py` uses stricter forms that need an event.
+
 ---
 
 ## Solver Failures

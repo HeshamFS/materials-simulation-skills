@@ -2,6 +2,18 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.1.6] - 2026-12-22
+
+### Fixed
+- `comparison_tool.py`: an unknown `--field` is an error instead of comparing another column; the nested `fields` layout is read; the reference is sorted before interpolation; points outside its range are left out with a warning; `interpolated` is true only if it happened; new `warnings` field.
+- `report_generator.py`: a residual is converged when it is at or below `--residual-tolerance` (new, default 1e-6). A flat residual above it is `stalled`; before it was called converged.
+- `report_generator.py`: NaN, Inf or missing values fail the finite-value check; `field_10` sorts after `field_9`.
+- `derived_quantities.py`: missing samples are rejected instead of dropped; interfaces exactly on the threshold are counted; 2D `total_variation` is weighted by the grid spacing (unchanged for spacing 1); unsupported dimensions exit 2.
+- `profile_extractor.py`: distances are physical when the domain size or spacing is known; points outside the domain are rejected; the nearest slice is used; interfaces exactly on the threshold are found.
+- `statistical_analyzer.py`: `and` binds tighter than `or` in `--region`; a missing axis is an error; one outlier is not a second mode; fractional percentiles keep their name.
+- `time_series_analyzer.py`: a constant series is "constant", a growing one "diverging"; the rate is null where time does not advance.
+- All scripts exit 2 (not 1) for bad input, as documented.
+
 ## [1.1.5] - 2026-12-22
 
 ### Fixed

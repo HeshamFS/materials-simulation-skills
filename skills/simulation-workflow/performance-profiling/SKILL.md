@@ -16,7 +16,7 @@ metadata:
   last_deterministic_eval: "2026-10-20"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.2.2"
+  version: "1.2.3"
   security_tier: high
   security_reviewed: true
   tested_with:
@@ -247,7 +247,7 @@ The estimate is intentionally conservative so a "will it fit in RAM?" decision d
 
 ### Solver Bottlenecks
 - Use algebraic multigrid (AMG) preconditioner
-- Tighten solver tolerance if over-solving
+- Loosen solver tolerance if over-solving
 - Consider direct solver for small problems
 - Profile matrix assembly vs solve time
 

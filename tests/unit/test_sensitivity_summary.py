@@ -94,7 +94,8 @@ class TestSensitivitySummary(unittest.TestCase):
         """Test summarize handles negative values (edge case)."""
         result = self.mod.summarize([-0.1, 0.5, -0.2], ["a", "b", "c"])
         self.assertEqual(result["ranking"][0][0], "b")
-        self.assertEqual(result["ranking"][2][0], "c")  # -0.2 is lowest
+        # Ranked by magnitude: |-0.2| is more influential than |-0.1|
+        self.assertEqual([name for name, _ in result["ranking"]], ["b", "c", "a"])
 
 
 if __name__ == "__main__":

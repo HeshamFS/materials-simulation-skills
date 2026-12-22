@@ -23,6 +23,26 @@ SUGGESTED_PATTERNS = [
 ]
 
 
+# A number with optional exponent, and the units a log may attach to it.
+_NUMBER = r'((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
+_UNITS = {
+    'ns': 1e-9, 'us': 1e-6, 'µs': 1e-6, 'μs': 1e-6, 'usec': 1e-6,
+    'ms': 1e-3, 'msec': 1e-3,
+    's': 1.0, 'sec': 1.0, 'secs': 1.0, 'second': 1.0, 'seconds': 1.0,
+    'min': 60.0, 'mins': 60.0, 'minute': 60.0, 'minutes': 60.0,
+    'h': 3600.0, 'hr': 3600.0, 'hrs': 3600.0, 'hour': 3600.0, 'hours': 3600.0,
+}
+_UNIT = r'(' + '|'.join(sorted(_UNITS, key=len, reverse=True)) + r')(?!\w)'
+
+# Built-in formats. The third group is the unit; seconds when it is absent.
+DEFAULT_PATTERNS = [
+    r'Phase:\s*([^,]+),\s*Time:\s*' + _NUMBER + r'\s*' + _UNIT,
+    r'(\w+(?:\s+\w+)*)\s+took\s+' + _NUMBER + r'\s*' + _UNIT,
+    r'\[([^\]]+)\]\s*:\s*' + _NUMBER + r'\s*' + _UNIT,
+    r'Time\s+for\s+([^:]+):\s*' + _NUMBER + r'(?![\d.:])(?:\s*' + _UNIT + r')?',
+]
+
+
 def _validate_regex_pattern(pattern: str) -> None:
     """Validate a user-supplied regex pattern for safety."""
     if len(pattern) > MAX_PATTERN_LENGTH:
@@ -68,21 +88,13 @@ def parse_timing_log(log_path: str, pattern: Optional[str] = None) -> List[Tuple
     if pattern:
         _validate_regex_pattern(pattern)
 
-    # Default patterns for common log formats
-    default_patterns = [
-        r'Phase:\s*([^,]+),\s*Time:\s*([\d.]+)s',
-        r'(\w+(?:\s+\w+)*)\s+took\s+([\d.]+)\s*s',
-        r'\[([^\]]+)\]\s*:\s*([\d.]+)\s*s',
-        r'Time\s+for\s+([^:]+):\s*([\d.]+)',
-    ]
-
-    patterns_to_try = [pattern] if pattern else default_patterns
+    patterns_to_try = [pattern] if pattern else DEFAULT_PATTERNS
 
     entries = []
     malformed_count = 0
 
     try:
-        with open(log_path, 'r', encoding='utf-8') as f:
+        with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -95,6 +107,8 @@ def parse_timing_log(log_path: str, pattern: Optional[str] = None) -> List[Tuple
                         try:
                             phase = _sanitize_phase_name(match.group(1))
                             time_val = float(match.group(2))
+                            if not pattern and match.group(3):
+                                time_val *= _UNITS[match.group(3)]
                             if time_val >= 0 and phase:
                                 entries.append((phase, time_val))
                                 matched = True
@@ -242,7 +256,7 @@ def main():
             else:
                 print("No timing data found in log file")
 
-    except (FileNotFoundError, ValueError) as e:
+    except (OSError, ValueError) as e:
         if args.json:
             print(json.dumps({'error': str(e)}))
         else:

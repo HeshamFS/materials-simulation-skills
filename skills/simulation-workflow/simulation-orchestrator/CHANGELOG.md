@@ -2,6 +2,15 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.1.5] - 2026-12-22
+
+### Fixed
+- `job_tracker.py`, `result_aggregator.py`: a config without the `config_` prefix is no longer taken as its own result, which marked the job completed.
+- `job_tracker.py`: uses the campaign's `--output-pattern`; a job set back to pending or running drops its old exit code.
+- `campaign_manager.py`: `init` refuses to erase recorded progress; new `--force`.
+- `result_aggregator.py`: runs without a usable metric are listed in `missing_metric_runs`; corrupt results count as failed; CSV export quotes values and flattens nested parameters.
+- `sweep_generator.py`: total size limit, duplicate parameters rejected, warnings for parameters missing in the base config and for old results in the output directory, exact end points, small values no longer rounded to 0 in the JSON output.
+
 ## [1.1.4] - 2026-10-19
 
 ### Fixed
