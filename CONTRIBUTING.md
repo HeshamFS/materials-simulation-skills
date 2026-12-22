@@ -237,6 +237,10 @@ Before submitting your PR, verify every item:
 - [ ] Scripts compile: `python -m py_compile scripts/your_script.py`
 - [ ] (Optional) Validate with: `skills-ref validate ./skills/{category}/{skill-name}`
 
+### The website
+
+A merged skill appears on [the website](https://heshamfs.github.io/materials-simulation-skills/) on its own, with its scripts and example outputs. Two things are optional: a one-line description in `site/config.json` and a picture in `site/art.js`. To see the result, run `python tools/build_site.py` and open `site/index.html`.
+
 ---
 
 ## Script Conventions

@@ -8,6 +8,8 @@
 
 **Give your AI coding agent real expertise in numerical methods, simulation best practices, and computational materials science, so it stops guessing.**
 
+**[Browse the skills on the website](https://heshamfs.github.io/materials-simulation-skills/)**: search them, see real commands and outputs, and get the install command for your agent.
+
 ```text
 You: Check if dt=0.001 is stable for my advection problem with v=2.0 m/s and dx=0.01.
 
