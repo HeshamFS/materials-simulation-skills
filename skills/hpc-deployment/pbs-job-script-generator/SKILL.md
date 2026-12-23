@@ -10,7 +10,8 @@ metadata:
   security_tier: high
   agent_evaluation_status: "not_revalidated"
   standards:
-    - "PBS Professional and OpenPBS resource directives: https://docs.nvidia.com/base-command-manager/product-manuals/10/user/pbspro"
+    - "OpenPBS 23.06.06 qsub(1B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/qsub.1B"
+    - "OpenPBS 23.06.06 pbs_resources(7B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/pbs_resources.7B"
 ---
 
 # PBS Job Script Generator
@@ -27,13 +28,16 @@ Python 3.10 or newer. Header generation needs no scheduler installation.
 
 | Input | Meaning |
 | --- | --- |
-| `--job-name` | PBS job name |
-| `--time` | Maximum job duration in HH:MM:SS |
-| `--nodes` | Number of identical chunks |
-| `--ntasks-per-node` | MPI ranks per chunk |
-| `--cpus-per-task` | Threads per MPI rank |
-| `--mem-gb` | Optional GB of memory per chunk |
-| `--queue` | Optional local PBS queue |
+| `--job-name` | PBS job name, up to 63 characters. Use at most 15 for classic PBS compatibility. |
+| `--time` | Positive duration in HH:MM:SS, up to 999:59:59 |
+| `--nodes` | 1 to 100,000 identical chunks |
+| `--ntasks-per-node` | 1 to 4,096 MPI ranks per chunk |
+| `--cpus-per-task` | 1 to 4,096 threads per MPI rank |
+| `--mem-gb` | Optional integer GB of memory per chunk, from 1 to 1,048,576 |
+| `--queue` | Optional local PBS queue, up to 15 characters |
+
+Ranks times threads must fit within 4,096 CPUs per chunk. Check local site
+limits before submitting a job.
 
 ## Decision Guidance
 
@@ -45,8 +49,10 @@ queue name, the resources per chunk and whether each chunk occupies one node.
 
 | Script | Output | Meaning |
 | --- | --- | --- |
-| `scripts/pbs_script_generator.py` | `results.header` | Shebang and complete directives |
+| `scripts/pbs_script_generator.py` | `inputs` | Parsed arguments and defaults, with `walltime` for `--time` and `null` for omitted memory and queue |
+| same | `results.header` | Shebang and complete directives |
 | same | `results.directives` | Directive lines in order |
+| same | `notes` | Classic PBS job-name compatibility note for names longer than 15 characters, otherwise an empty list |
 
 ## Workflow
 
@@ -62,8 +68,14 @@ queue name, the resources per chunk and whether each chunk occupies one node.
 
 ## Common pitfalls
 
-Request the thread and rank counts separately. The number of CPUs per chunk
-is neither the total CPU allocation nor the number of MPI ranks.
+- Request the thread and rank counts separately. Multiply them to get the
+  CPU count for each chunk.
+- PBS can start the job in `$HOME`. To run in the submission directory,
+  add `cd "$PBS_O_WORKDIR" || exit 1` after all directives if that directory
+  is accessible from the execution host.
+- A chunk requests resources. To spread MPI chunks across hosts and reserve
+  the selected vnodes, consider `#PBS -l place=scatter:excl` where site
+  policy allows it. Use `scatter:exclhost` when the job needs whole hosts.
 
 ## CLI Examples
 
@@ -92,8 +104,9 @@ accounting directives are outside its resource model.
 
 ### Input Validation
 
-Identifier allowlists keep job and queue names on a single directive line.
-Resource counts must be positive integers.
+Identifier allowlists and length limits keep job and queue names on a single
+directive line. Resource counts must be positive bounded integers. Invalid
+inputs return exit status 2.
 
 ### File Access
 
@@ -112,7 +125,8 @@ the completed script to a cluster.
 
 ## References
 
-[PBS resource mapping and scheduler references](references/pbs_directives.md)
+Read the [PBS resource mapping and scheduler references](references/pbs_directives.md)
+when choosing a working directory or placement policy.
 
 ## Version History
 

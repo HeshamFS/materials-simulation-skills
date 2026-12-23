@@ -5,6 +5,14 @@ import json
 import re
 
 
+_MAX_JOB_NAME_LENGTH = 63
+_CLASSIC_JOB_NAME_LENGTH = 15
+_MAX_QUEUE_LENGTH = 15
+_MAX_NODES = 100_000
+_MAX_CPUS_PER_CHUNK = 4_096
+_MAX_MEM_GB = 1_048_576
+
+
 def build_header(
     *,
     job_name: str,
@@ -16,30 +24,39 @@ def build_header(
     queue: str | None = None,
 ) -> dict[str, str | list[str]]:
     """Map a uniform MPI/OpenMP resource request to PBS directives."""
+    if len(job_name) > _MAX_JOB_NAME_LENGTH:
+        raise ValueError(f"job-name must be at most {_MAX_JOB_NAME_LENGTH} characters")
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", job_name):
         raise ValueError("job-name must start with a letter and contain only letters, digits, _ and -")
-    if queue is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", queue):
-        raise ValueError("queue must start with a letter or digit and contain only letters, digits, ., _ and -")
+    if queue is not None:
+        if len(queue) > _MAX_QUEUE_LENGTH:
+            raise ValueError(f"queue must be at most {_MAX_QUEUE_LENGTH} characters")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", queue):
+            raise ValueError("queue must start with a letter or digit and contain only letters, digits, ., _ and -")
 
-    match = re.fullmatch(r"([0-9]+):([0-5][0-9]):([0-5][0-9])", walltime)
+    match = re.fullmatch(r"([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])", walltime)
     if not match:
-        raise ValueError("time must be HH:MM:SS")
+        raise ValueError("time must be HH:MM:SS with at most 999 hours")
     hours, minutes, seconds = map(int, match.groups())
     if not (hours or minutes or seconds):
         raise ValueError("time must be greater than zero")
 
-    for key, count in (
-        ("nodes", nodes),
-        ("ntasks-per-node", ntasks_per_node),
-        ("cpus-per-task", cpus_per_task),
-        ("mem-gb", mem_gb),
+    for key, count, maximum in (
+        ("nodes", nodes, _MAX_NODES),
+        ("ntasks-per-node", ntasks_per_node, _MAX_CPUS_PER_CHUNK),
+        ("cpus-per-task", cpus_per_task, _MAX_CPUS_PER_CHUNK),
+        ("mem-gb", mem_gb, _MAX_MEM_GB),
     ):
         if count is None and key == "mem-gb":
             continue
         if type(count) is not int or count <= 0:
             raise ValueError(f"{key} must be a positive integer")
+        if count > maximum:
+            raise ValueError(f"{key} must be at most {maximum}")
 
     ncpus = ntasks_per_node * cpus_per_task
+    if ncpus > _MAX_CPUS_PER_CHUNK:
+        raise ValueError(f"MPI ranks times threads must be at most {_MAX_CPUS_PER_CHUNK} CPUs per chunk")
     select = f"{nodes}:ncpus={ncpus}:mpiprocs={ntasks_per_node}:ompthreads={cpus_per_task}"
     if mem_gb is not None:
         select += f":mem={mem_gb}gb"
@@ -71,7 +88,10 @@ def main() -> None:
     except ValueError as exc:
         parser.error(str(exc))
     if as_json:
-        print(json.dumps({"results": results}))
+        notes = []
+        if len(args["job_name"]) > _CLASSIC_JOB_NAME_LENGTH:
+            notes.append(f"Classic PBS installations may limit job names to {_CLASSIC_JOB_NAME_LENGTH} characters.")
+        print(json.dumps({"inputs": args, "results": results, "notes": notes}, allow_nan=False))
     else:
         print(results["header"], end="")
 

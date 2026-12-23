@@ -17,7 +17,19 @@ def test_pbs_cli_equivalent_text_and_json():
     ]
     result = subprocess.run(args, text=True, capture_output=True, check=True)
     structured = subprocess.run([*args, "--json"], text=True, capture_output=True, check=True)
-    output = json.loads(structured.stdout)["results"]
+    payload = json.loads(structured.stdout)
+    assert set(payload) == {"inputs", "results", "notes"}
+    assert payload["inputs"] == {
+        "job_name": "hybrid",
+        "walltime": "25:00:00",
+        "nodes": 2,
+        "ntasks_per_node": 4,
+        "cpus_per_task": 8,
+        "mem_gb": 32,
+        "queue": None,
+    }
+    assert payload["notes"] == []
+    output = payload["results"]
     assert result.stdout == output["header"]
     assert "#PBS -l select=2:ncpus=32:mpiprocs=4:ompthreads=8:mem=32gb" in output["directives"]
     assert "#PBS -l walltime=25:00:00" in output["directives"]
@@ -32,3 +44,16 @@ def test_pbs_cli_invalid_memory_returns_usage_error():
     assert result.returncode == 2
     assert "mem-gb must be a positive integer" in result.stderr
     assert not result.stdout
+
+
+def test_pbs_cli_notes_classic_job_name_limit():
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--job-name", "a" * 16, "--time", "1:00:00", "--json"],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert any("15" in note for note in payload["notes"])
+    assert payload["inputs"]["nodes"] == 1
+    assert payload["inputs"]["mem_gb"] is None

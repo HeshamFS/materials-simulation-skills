@@ -332,7 +332,8 @@
       "last_deterministic_eval": "",
       "agent_evaluation_status": "not_revalidated",
       "standards": [
-        "PBS Professional and OpenPBS resource directives: https://docs.nvidia.com/base-command-manager/product-manuals/10/user/pbspro"
+        "OpenPBS 23.06.06 qsub(1B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/qsub.1B",
+        "OpenPBS 23.06.06 pbs_resources(7B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/pbs_resources.7B"
       ],
       "depends_on": []
     },
