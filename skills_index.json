@@ -2,10 +2,10 @@
   "schema": "materials-simulation-skills.index.v1",
   "repository": "HeshamFS/materials-simulation-skills",
   "summary": {
-    "skills": 24,
-    "scripts": 78,
-    "eval_cases": 115,
-    "deterministic_checks": 131,
+    "skills": 25,
+    "scripts": 79,
+    "eval_cases": 119,
+    "deterministic_checks": 135,
     "eval_coverage": 1.0,
     "categories": [
       "core-numerical",
@@ -310,6 +310,30 @@
         "MPI Standard (MPI Forum) process/rank model",
         "OpenMP API specification (OMP_NUM_THREADS thread/task affinity)",
         "NVIDIA CUDA programming model and Kokkos performance-portability backend"
+      ],
+      "depends_on": []
+    },
+    {
+      "name": "pbs-job-script-generator",
+      "category": "hpc-deployment",
+      "path": "skills/hpc-deployment/pbs-job-script-generator",
+      "description": "Generates PBS Professional and OpenPBS job headers with uniform MPI and OpenMP layouts. Use when translating a basic SLURM resource request to PBS or composing and checking PBS CPU, memory, walltime and queue directives.",
+      "version": "1.0.0",
+      "security_tier": "high",
+      "allowed_tools": [
+        "Read",
+        "Bash"
+      ],
+      "scripts": 1,
+      "eval_cases": 4,
+      "deterministic_checks": 4,
+      "eval_coverage": 1.0,
+      "last_evaluated": "",
+      "last_deterministic_eval": "",
+      "agent_evaluation_status": "not_revalidated",
+      "standards": [
+        "OpenPBS 23.06.06 qsub(1B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/qsub.1B",
+        "OpenPBS 23.06.06 pbs_resources(7B): https://github.com/openpbs/openpbs/blob/v23.06.06/doc/man1/pbs_resources.7B"
       ],
       "depends_on": []
     },
@@ -755,6 +779,7 @@
       "description": "All hpc deployment skills.",
       "skills": [
         "hpc-runtime-doctor",
+        "pbs-job-script-generator",
         "slurm-job-script-generator"
       ]
     },
@@ -852,6 +877,7 @@
         "ontology-mapper",
         "ontology-validator",
         "parameter-optimization",
+        "pbs-job-script-generator",
         "performance-profiling",
         "post-processing",
         "simulation-failure-triage",
