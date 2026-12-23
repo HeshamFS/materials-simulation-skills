@@ -35,6 +35,7 @@ Python 3.10 or newer. Header generation needs no scheduler installation.
 | `--cpus-per-task` | 1 to 4,096 threads per MPI rank |
 | `--mem-gb` | Optional integer GB of memory per chunk, from 1 to 1,048,576 |
 | `--queue` | Optional local PBS queue, up to 15 characters |
+| `--place` | Optional `free`, `pack`, `scatter` or `vscatter` arrangement, with an optional `:shared`, `:excl` or `:exclhost` suffix |
 
 Ranks times threads must fit within 4,096 CPUs per chunk. Check local site
 limits before submitting a job.
@@ -44,15 +45,16 @@ limits before submitting a job.
 For a pure MPI job, use one thread per rank. For a hybrid job, request the MPI
 rank count and threads per rank separately. Check local site policy for the
 queue name, the resources per chunk and whether each chunk occupies one node.
+Use `--place scatter` if the MPI chunks need to run on separate physical hosts.
 
 ## Script Outputs
 
 | Script | Output | Meaning |
 | --- | --- | --- |
-| `scripts/pbs_script_generator.py` | `inputs` | Parsed arguments and defaults, with `walltime` for `--time` and `null` for omitted memory and queue |
+| `scripts/pbs_script_generator.py` | `inputs` | Parsed arguments and defaults, with `walltime` for `--time` and `null` for omitted memory, queue and placement |
 | same | `results.header` | Shebang and complete directives |
 | same | `results.directives` | Directive lines in order |
-| same | `notes` | Classic PBS job-name compatibility note for names longer than 15 characters, otherwise an empty list |
+| same | `notes` | Warnings for long job names or requests for multiple chunks without explicit placement |
 
 ## Workflow
 
@@ -73,16 +75,17 @@ queue name, the resources per chunk and whether each chunk occupies one node.
 - PBS can start the job in `$HOME`. To run in the submission directory,
   add `cd "$PBS_O_WORKDIR" || exit 1` after all directives if that directory
   is accessible from the execution host.
-- A chunk requests resources. To spread MPI chunks across hosts and reserve
-  the selected vnodes, consider `#PBS -l place=scatter:excl` where site
-  policy allows it. Use `scatter:exclhost` when the job needs whole hosts.
+- Multiple chunks can share one host when placement is omitted. Use
+  `--place scatter:excl` to spread MPI chunks across hosts and reserve the
+  selected vnodes where site policy allows it. Use `scatter:exclhost` when the
+  job needs whole hosts.
 
 ## CLI Examples
 
 ```bash
 python skills/hpc-deployment/pbs-job-script-generator/scripts/pbs_script_generator.py \
   --job-name example --time 00:30:00 --nodes 2 --ntasks-per-node 4 \
-  --cpus-per-task 8 --mem-gb 32 --queue compute --json
+  --cpus-per-task 8 --mem-gb 32 --queue compute --place scatter --json
 ```
 
 ## Conversational Workflow Example
@@ -97,7 +100,7 @@ resource or ask for the site's allowed values.
 
 ## Limitations
 
-The script emits a header only. Mixed chunks, GPUs, placement policies and site
+The script emits a header only. Mixed chunks, GPUs, resource grouping and site
 accounting directives are outside its resource model.
 
 ## Security

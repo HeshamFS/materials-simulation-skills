@@ -22,6 +22,7 @@ def build_header(
     cpus_per_task: int = 1,
     mem_gb: int | None = None,
     queue: str | None = None,
+    place: str | None = None,
 ) -> dict[str, str | list[str]]:
     """Map a uniform MPI/OpenMP resource request to PBS directives."""
     if len(job_name) > _MAX_JOB_NAME_LENGTH:
@@ -33,6 +34,8 @@ def build_header(
             raise ValueError(f"queue must be at most {_MAX_QUEUE_LENGTH} characters")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", queue):
             raise ValueError("queue must start with a letter or digit and contain only letters, digits, ., _ and -")
+    if place is not None and not re.fullmatch(r"(?:free|pack|scatter|vscatter)(?::(?:shared|excl|exclhost))?", place):
+        raise ValueError("place must be free, pack, scatter or vscatter, optionally followed by :shared, :excl or :exclhost")
 
     match = re.fullmatch(r"([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])", walltime)
     if not match:
@@ -65,6 +68,8 @@ def build_header(
         f"#PBS -l select={select}",
         f"#PBS -l walltime={hours:02d}:{minutes:02d}:{seconds:02d}",
     ]
+    if place is not None:
+        directives.append(f"#PBS -l place={place}")
     if queue is not None:
         directives.append(f"#PBS -q {queue}")
     header = "\n".join(["#!/bin/bash", *directives, ""])
@@ -80,6 +85,7 @@ def main() -> None:
     parser.add_argument("--cpus-per-task", type=int, default=1, help="OpenMP threads per MPI rank")
     parser.add_argument("--mem-gb", type=int, help="Memory in GB per chunk")
     parser.add_argument("--queue", help="Optional local PBS queue")
+    parser.add_argument("--place", help="Optional PBS chunk arrangement, e.g. scatter or scatter:exclhost")
     parser.add_argument("--json", action="store_true", help="Return a structured result")
     args = vars(parser.parse_args())
     as_json = args.pop("json")
@@ -91,6 +97,8 @@ def main() -> None:
         notes = []
         if len(args["job_name"]) > _CLASSIC_JOB_NAME_LENGTH:
             notes.append(f"Classic PBS installations may limit job names to {_CLASSIC_JOB_NAME_LENGTH} characters.")
+        if args["nodes"] > 1 and args["place"] is None:
+            notes.append("PBS may place multiple chunks on the same host. Use --place scatter to request separate hosts.")
         print(json.dumps({"inputs": args, "results": results, "notes": notes}, allow_nan=False))
     else:
         print(results["header"], end="")

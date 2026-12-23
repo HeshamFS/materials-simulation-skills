@@ -21,7 +21,8 @@
           "assert": [
             {"path": "results.directives", "op": "contains", "value": "#PBS -l select=2:ncpus=32:mpiprocs=4:ompthreads=8:mem=32gb"},
             {"path": "results.directives", "op": "contains", "value": "#PBS -l walltime=00:30:00"},
-            {"path": "results.directives", "op": "contains", "value": "#PBS -q compute"}
+            {"path": "results.directives", "op": "contains", "value": "#PBS -q compute"},
+            {"path": "notes", "op": "contains", "value": "PBS may place multiple chunks on the same host. Use --place scatter to request separate hosts."}
           ]
         }
       ]
@@ -66,6 +67,27 @@
             "--time", "01:72:00", "--json"
           ],
           "expect_exit": 2
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Generate a PBS header for two MPI chunks that run on separate physical hosts.",
+      "expected_output": "The request uses select=2 and explicit scatter placement.",
+      "assertions": ["Scatter placement is emitted on its own resource line."],
+      "script_checks": [
+        {
+          "description": "Request separate hosts explicitly",
+          "cmd": [
+            "scripts/pbs_script_generator.py", "--job-name", "spread",
+            "--time", "00:30:00", "--nodes", "2", "--place", "scatter", "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.directives", "op": "contains", "value": "#PBS -l select=2:ncpus=1:mpiprocs=1:ompthreads=1"},
+            {"path": "results.directives", "op": "contains", "value": "#PBS -l place=scatter"},
+            {"path": "notes", "op": "eq", "value": []}
+          ]
         }
       ]
     }

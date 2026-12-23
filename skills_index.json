@@ -4,8 +4,8 @@
   "summary": {
     "skills": 25,
     "scripts": 79,
-    "eval_cases": 118,
-    "deterministic_checks": 134,
+    "eval_cases": 119,
+    "deterministic_checks": 135,
     "eval_coverage": 1.0,
     "categories": [
       "core-numerical",
@@ -325,8 +325,8 @@
         "Bash"
       ],
       "scripts": 1,
-      "eval_cases": 3,
-      "deterministic_checks": 3,
+      "eval_cases": 4,
+      "deterministic_checks": 4,
       "eval_coverage": 1.0,
       "last_evaluated": "",
       "last_deterministic_eval": "",

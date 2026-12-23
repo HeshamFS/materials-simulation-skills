@@ -19,11 +19,18 @@ def test_single_chunk_header():
     assert output["header"] == "\n".join(["#!/bin/bash", *output["directives"], ""])
 
 
+def test_explicit_chunk_placement():
+    output = pbs.build_header(job_name="run", walltime="0:15:00", nodes=2, place="scatter:exclhost")
+    assert "#PBS -l place=scatter:exclhost" in output["directives"]
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
         ({"job_name": "bad name"}, "job-name"),
         ({"queue": "bad queue"}, "queue"),
+        ({"place": "scatter\n#PBS -q compute"}, "place"),
+        ({"place": "pack:scatter"}, "place"),
         ({"walltime": "01:60:00"}, "HH:MM:SS"),
         ({"walltime": "00:00:00"}, "greater than zero"),
         ({"cpus_per_task": 0}, "cpus-per-task"),
