@@ -14,3 +14,5 @@ A minimal simulation bundle should include:
 - known limitations and failed checks
 
 For NOMAD, OPTIMADE, or Materials Project integration, keep structure identity, composition, lattice, method, and property units explicit.
+`scripts/fair_roundtrip.py` and `references/schema_roundtrip.md` document the exact
+OPTIMADE / NOMAD / Materials Project export mappings and lossless read-back checks.
