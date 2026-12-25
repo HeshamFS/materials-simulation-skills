@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 - 2026-12-25
+
+### Added
+- `scripts/fair_roundtrip.py`: exports a fair manifest + VASP 5 POSCAR to OPTIMADE
+  v1.2 (`structure` JSON:API entry), NOMAD archive-style, and Materials Project
+  document shapes; validates each document against its published schema fields;
+  imports each document back into a bare manifest and reports lossless round-trip
+  (`results.roundtrip.lossless` / `mismatches`). Supports `--read-back` to validate
+  and restore a saved export, `--out` for standalone documents, and exit code 2 on
+  malformed manifests, POSCARs, or schema violations.
+- `evals/evals.json`: new deterministic case `schema_roundtrip_optimade_nomad_mp`
+  with three `script_checks` (one per target) pinned to
+  `evals/files/fair_manifest.json` and `evals/files/POSCAR`.
+- `references/schema_roundtrip.md`: field mappings, extension namespaces
+  (`_mss_fair_manifest`, `mss_fair`, `fair_manifest`), validation rules, and limits.
+- Tests: `tests/unit/test_fair_roundtrip.py` and
+  `tests/integration/test_cli_fair_roundtrip.py`.
+
 ## 1.2.3 - 2026-12-22
 
 ### Fixed

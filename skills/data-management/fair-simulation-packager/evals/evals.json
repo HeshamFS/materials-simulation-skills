@@ -147,6 +147,110 @@
           ]
         }
       ]
+    },
+    {
+      "id": "schema_roundtrip_optimade_nomad_mp",
+      "prompt": "Export the committed fair manifest and POSCAR to OPTIMADE, NOMAD, and Materials Project documents, validate each against its published schema fields, and read it back losslessly.",
+      "files": [
+        "evals/files/fair_manifest.json",
+        "evals/files/POSCAR"
+      ],
+      "expected_outputs": ["exported", "schema_checks", "roundtrip"],
+      "assertions": [
+        "fair_roundtrip.py validates each exported document against its target schema (OPTIMADE v1.2 structure entry, NOMAD archive-style entry, Materials Project document)",
+        "round-trip is lossless for every target: restored_manifest equals the committed evals/files/fair_manifest.json and mismatches is empty",
+        "OPTIMADE export has data.id=mp-134, data.type=structures, nsites=4, nelements=1, elements=[Al], chemical_formula_descriptive=Al4, chemical_formula_reduced=Al, lattice_vectors[0][0]=4.05, cartesian_site_positions[1][1]=2.025, immutable_id=mp-134",
+        "NOMAD export has entry_id=mp-134, parser_name=mss-fair-roundtrip, program_name=VASP, program_version=vasp.6.4.2, chemical_formula=Al4, material_id=mp-134, system[0].system_name=al-fcc-relax with 4 Al atom_labels and atom_positions[1][1]=2.025",
+        "Materials Project export has material_id=mp-134, formula_pretty=Al, chemsys=Al, nsites=4, composition.Al=4.0, composition_reduced.Al=1.0, lattice a=4.05, alpha=90, volume=66.430125, sites[1].abc[0]=0.5, sites[1].xyz[1]=2.025",
+        "file_inventory.outputs[0].sha256=d5beaf3c347d0945b02c6e48c60c9422c95860c8b0b8ea0cfe24cb9ab35873c5 and provenance.manifest_schema=materials-simulation-skills.fair-manifest.v1 survive all three round-trips"
+      ],
+      "script_checks": [
+        {
+          "description": "OPTIMADE v1.2 export validates and reads back losslessly from the committed fair manifest + POSCAR",
+          "cmd": [
+            "scripts/fair_roundtrip.py",
+            "--manifest", "evals/files/fair_manifest.json",
+            "--structure", "evals/files/POSCAR",
+            "--target", "optimade",
+            "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.schema_checks.valid", "op": "eq", "value": true},
+            {"path": "results.roundtrip.lossless", "op": "eq", "value": true},
+            {"path": "results.roundtrip.mismatches", "op": "eq", "value": []},
+            {"path": "results.exported.data.id", "op": "eq", "value": "mp-134"},
+            {"path": "results.exported.data.type", "op": "eq", "value": "structures"},
+            {"path": "results.exported.data.attributes.nsites", "op": "eq", "value": 4},
+            {"path": "results.exported.data.attributes.nelements", "op": "eq", "value": 1},
+            {"path": "results.exported.data.attributes.elements.0", "op": "eq", "value": "Al"},
+            {"path": "results.exported.data.attributes.chemical_formula_descriptive", "op": "eq", "value": "Al4"},
+            {"path": "results.exported.data.attributes.chemical_formula_reduced", "op": "eq", "value": "Al"},
+            {"path": "results.exported.data.attributes.lattice_vectors.0.0", "op": "approx", "value": 4.05, "rel_tol": 1e-09},
+            {"path": "results.exported.data.attributes.cartesian_site_positions.1.1", "op": "approx", "value": 2.025, "rel_tol": 1e-09},
+            {"path": "results.exported.data.attributes.immutable_id", "op": "eq", "value": "mp-134"},
+            {"path": "results.exported.data.attributes._mss_fair_manifest.engine_version", "op": "eq", "value": "vasp.6.4.2"},
+            {"path": "results.roundtrip.restored_manifest.file_inventory.outputs.0.sha256", "op": "eq", "value": "d5beaf3c347d0945b02c6e48c60c9422c95860c8b0b8ea0cfe24cb9ab35873c5"},
+            {"path": "results.roundtrip.restored_manifest.provenance.manifest_schema", "op": "eq", "value": "materials-simulation-skills.fair-manifest.v1"}
+          ]
+        },
+        {
+          "description": "NOMAD archive-style export validates and reads back losslessly from the committed fair manifest + POSCAR",
+          "cmd": [
+            "scripts/fair_roundtrip.py",
+            "--manifest", "evals/files/fair_manifest.json",
+            "--structure", "evals/files/POSCAR",
+            "--target", "nomad",
+            "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.schema_checks.valid", "op": "eq", "value": true},
+            {"path": "results.roundtrip.lossless", "op": "eq", "value": true},
+            {"path": "results.roundtrip.mismatches", "op": "eq", "value": []},
+            {"path": "results.exported.entry_id", "op": "eq", "value": "mp-134"},
+            {"path": "results.exported.parser_name", "op": "eq", "value": "mss-fair-roundtrip"},
+            {"path": "results.exported.program_name", "op": "eq", "value": "VASP"},
+            {"path": "results.exported.program_version", "op": "eq", "value": "vasp.6.4.2"},
+            {"path": "results.exported.chemical_formula", "op": "eq", "value": "Al4"},
+            {"path": "results.exported.material_id", "op": "eq", "value": "mp-134"},
+            {"path": "results.exported.system.0.system_name", "op": "eq", "value": "al-fcc-relax"},
+            {"path": "results.exported.system.0.atom_labels", "op": "eq", "value": ["Al", "Al", "Al", "Al"]},
+            {"path": "results.exported.system.0.lattice_vectors.2.2", "op": "approx", "value": 4.05, "rel_tol": 1e-09},
+            {"path": "results.exported.system.0.atom_positions.1.1", "op": "approx", "value": 2.025, "rel_tol": 1e-09},
+            {"path": "results.roundtrip.restored_manifest.engine", "op": "eq", "value": "VASP"},
+            {"path": "results.roundtrip.restored_manifest.engine_version", "op": "eq", "value": "vasp.6.4.2"}
+          ]
+        },
+        {
+          "description": "Materials Project document export validates and reads back losslessly from the committed fair manifest + POSCAR",
+          "cmd": [
+            "scripts/fair_roundtrip.py",
+            "--manifest", "evals/files/fair_manifest.json",
+            "--structure", "evals/files/POSCAR",
+            "--target", "materials-project",
+            "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.schema_checks.valid", "op": "eq", "value": true},
+            {"path": "results.roundtrip.lossless", "op": "eq", "value": true},
+            {"path": "results.roundtrip.mismatches", "op": "eq", "value": []},
+            {"path": "results.exported.material_id", "op": "eq", "value": "mp-134"},
+            {"path": "results.exported.formula_pretty", "op": "eq", "value": "Al"},
+            {"path": "results.exported.chemsys", "op": "eq", "value": "Al"},
+            {"path": "results.exported.nsites", "op": "eq", "value": 4},
+            {"path": "results.exported.composition.Al", "op": "eq", "value": 4.0},
+            {"path": "results.exported.composition_reduced.Al", "op": "eq", "value": 1.0},
+            {"path": "results.exported.structure.lattice.a", "op": "approx", "value": 4.05, "rel_tol": 1e-09},
+            {"path": "results.exported.structure.lattice.alpha", "op": "approx", "value": 90.0, "rel_tol": 1e-09},
+            {"path": "results.exported.structure.lattice.volume", "op": "approx", "value": 66.430125, "rel_tol": 1e-09},
+            {"path": "results.exported.structure.sites.1.abc.0", "op": "approx", "value": 0.5, "rel_tol": 1e-09},
+            {"path": "results.exported.structure.sites.1.xyz.1", "op": "approx", "value": 2.025, "rel_tol": 1e-09},
+            {"path": "results.roundtrip.restored_manifest.structure_id", "op": "eq", "value": "mp-134"}
+          ]
+        }
+      ]
     }
   ]
 }

@@ -3,9 +3,9 @@
   "repository": "HeshamFS/materials-simulation-skills",
   "summary": {
     "skills": 24,
-    "scripts": 78,
-    "eval_cases": 115,
-    "deterministic_checks": 131,
+    "scripts": 79,
+    "eval_cases": 116,
+    "deterministic_checks": 134,
     "eval_coverage": 1.0,
     "categories": [
       "core-numerical",
@@ -260,7 +260,7 @@
       "category": "data-management",
       "path": "skills/data-management/fair-simulation-packager",
       "description": "Create FAIR-minded reproducibility bundles for materials simulations by collecting input/output file inventories, hashes, units, engine versions, structure identifiers, provenance, and NOMAD/OPTIMADE/Materials Project friendly metadata. Use before publishing, sharing, archiving, or handing simulation results to another agent.",
-      "version": "1.2.3",
+      "version": "1.3.0",
       "security_tier": "high",
       "allowed_tools": [
         "Read",
@@ -269,17 +269,18 @@
         "Grep",
         "Glob"
       ],
-      "scripts": 1,
-      "eval_cases": 3,
-      "deterministic_checks": 3,
+      "scripts": 2,
+      "eval_cases": 4,
+      "deterministic_checks": 6,
       "eval_coverage": 1.0,
       "last_evaluated": "2026-06-23",
-      "last_deterministic_eval": "2026-10-20",
+      "last_deterministic_eval": "2026-12-25",
       "agent_evaluation_status": "not_revalidated",
       "standards": [
         "FAIR Guiding Principles (Wilkinson et al. 2016, Sci. Data)",
-        "OPTIMADE API specification",
-        "NOMAD Metainfo / Materials Project metadata schema",
+        "OPTIMADE API v1.2 structure property schemas (schemas.optimade.org)",
+        "NOMAD archive / Metainfo entry metadata conventions",
+        "Materials Project API document schema (mp-api MPDataDoc)",
         "FIPS 180-4 Secure Hash Standard (SHA-256)"
       ],
       "depends_on": []

@@ -1,0 +1,45 @@
+{
+  "engine": "VASP",
+  "engine_version": "vasp.6.4.2",
+  "fair_checks": {
+    "has_engine_version": true,
+    "has_hashes_for_existing_files": true,
+    "has_inputs": true,
+    "has_outputs": true,
+    "has_units": true
+  },
+  "file_inventory": {
+    "inputs": [
+      {
+        "exists": true,
+        "path": "evals/files/POSCAR",
+        "sha256": "044bb56e1115901fa9fe3bc7687e997a8bc3cf79dc99b872dc789b845103bd87",
+        "size_bytes": 121
+      }
+    ],
+    "outputs": [
+      {
+        "exists": true,
+        "path": "evals/files/OUTCAR",
+        "sha256": "d5beaf3c347d0945b02c6e48c60c9422c95860c8b0b8ea0cfe24cb9ab35873c5",
+        "size_bytes": 136
+      }
+    ]
+  },
+  "missing_files": [],
+  "project_name": "al-fcc-relax",
+  "provenance": {
+    "manifest_schema": "materials-simulation-skills.fair-manifest.v1",
+    "working_directory": "."
+  },
+  "recommended_next_steps": [
+    "add code commit or container image digest",
+    "add parser versions for derived quantities",
+    "store README or notes describing the scientific intent"
+  ],
+  "structure_id": "mp-134",
+  "units": {
+    "energy": "eV",
+    "length": "angstrom"
+  }
+}
