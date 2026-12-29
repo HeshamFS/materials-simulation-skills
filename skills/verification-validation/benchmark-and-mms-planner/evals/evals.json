@@ -93,6 +93,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "diffusion_exact_data",
+      "prompt": "Check a diffusion implementation with the planner's 1D decay and 2D manufactured cases. Give the initial peak for the unit interval, the forcing and flux at (0.5, 0.25) for alpha0=0.5 at time zero, and both outward fluxes at the upper left corner of the square for alpha0=1 at time zero.",
+      "expected_outputs": ["decay-1d", "variable-2d", "source", "outward_flux"],
+      "assertions": [
+        "gives a peak of 1 and zero forcing for the decay case",
+        "includes the diffusivity gradient contribution in the source of -8.46875",
+        "distinguishes Cartesian flux from the outward normal flux on each face"
+      ],
+      "script_checks": [
+        {
+          "description": "initial peak and symmetry of the unforced heat mode",
+          "cmd": ["scripts/diffusion_reference.py", "--case", "decay-1d", "--x", "0.5", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.u", "op": "eq", "value": 1},
+            {"path": "results.source", "op": "eq", "value": 0},
+            {"path": "results.flux.x", "op": "eq", "value": 0}
+          ]
+        },
+        {
+          "description": "manufactured source exercises both terms of the divergence",
+          "cmd": ["scripts/diffusion_reference.py", "--case", "variable-2d", "--x", "0.5", "--y", "0.25", "--alpha0", "0.5", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.u", "op": "eq", "value": 1.21875},
+            {"path": "results.alpha", "op": "eq", "value": 1},
+            {"path": "results.source", "op": "eq", "value": -8.46875},
+            {"path": "results.flux.x", "op": "eq", "value": -0.75},
+            {"path": "results.flux.y", "op": "eq", "value": -0.875},
+            {"path": "results.outward_flux", "op": "eq", "value": {}}
+          ]
+        },
+        {
+          "description": "corner fluxes use separate outward normals",
+          "cmd": ["scripts/diffusion_reference.py", "--case", "variable-2d", "--x", "0", "--y", "1", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.outward_flux.x_min", "op": "eq", "value": 3},
+            {"path": "results.outward_flux.y_max", "op": "eq", "value": -18}
+          ]
+        }
+      ]
     }
   ]
 }
