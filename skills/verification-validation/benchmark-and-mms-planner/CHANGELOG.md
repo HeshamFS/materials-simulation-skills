@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 - 2026-12-29
+
+### Added
+- `diffusion_reference.py` evaluates two diffusion cases from the planner,
+  including the manufactured source, flux components and outward flux per face.
+- Deterministic checks cover a nonconstant coefficient, an initial condition
+  and a boundary corner. The planner's existing output stays unchanged.
+
 ## 1.1.4 - 2026-12-22
 
 ### Fixed

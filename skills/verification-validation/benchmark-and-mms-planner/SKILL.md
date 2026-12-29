@@ -7,17 +7,18 @@ description: >
   agent needs to prove a solver, model, or result is trustworthy rather than
   only plausible.
 allowed-tools: Read, Bash, Write, Grep, Glob
+compatibility: Python 3.10 or later. Uses only the standard library.
 metadata:
-  last_deterministic_eval: "2026-10-20"
+  last_deterministic_eval: "2026-12-29"
   agent_evaluation_status: "not_revalidated"
   author: HeshamFS
-  version: "1.1.4"
+  version: "1.2.0"
   security_tier: high
   security_reviewed: true
   tested_with:
     - claude-code
   last_evaluated: "2026-06-23"
-  eval_cases: 3
+  eval_cases: 4
   last_reviewed: "2026-06-24"
   standards:
     - "ASME V&V 20-2009 (Verification and Validation in Computational Fluid Dynamics and Heat Transfer)"
@@ -30,7 +31,7 @@ metadata:
 
 ## Goal
 
-Design a verification and validation plan before trusting simulation results. The skill helps agents choose manufactured solutions, benchmark cases, refinement protocols, uncertainty checks, and pass/fail criteria.
+Design a verification and validation plan before trusting simulation results. The skill helps agents choose manufactured solutions, benchmark cases, refinement protocols, uncertainty checks, and pass/fail criteria. For transient diffusion it also provides exact values, source terms and boundary fluxes.
 
 ## Requirements
 
@@ -89,14 +90,32 @@ python3 skills/verification-validation/benchmark-and-mms-planner/scripts/benchma
   --json
 ```
 
+### Evaluate a diffusion reference
+
+The planner's first two diffusion cases have executable references. Use
+`decay-1d` on the unit interval for constant diffusivity or `variable-2d` on
+the unit square to exercise the coefficient gradient and nonzero boundary data.
+
+```bash
+python3 skills/verification-validation/benchmark-and-mms-planner/scripts/diffusion_reference.py \
+  --case variable-2d --x 0.5 --y 0.25 --time 0 --alpha0 0.5 --json
+```
+
+For `u_t = div(alpha grad u) + source`, this point has `u = 1.21875`,
+`alpha = 1`, `source = -8.46875` and diffusive flux `(-0.75, -0.875)`.
+Use `u` at time zero for initial data. On a boundary use either `u` or the
+corresponding face in `outward_flux`, according to the solver's boundary
+condition. See [the formulas and refinement procedure](references/vv_patterns.md#diffusion-reference-cases).
+
 ## Error Handling
 
 - If the dimension or expected order is invalid, stop and correct the model description.
+- For the diffusion reference, supply `--y` only for the two-dimensional case. Coordinates must lie in [0, 1], time must be nonnegative, and `--alpha0` must be positive. Invalid arguments return exit code 2 and an `error` object in JSON mode.
 - If no reference exists, use conservation and convergence checks but do not call the result validated.
 
 ## Limitations
 
-This skill plans verification work; it does not run the solver or prove that a physical model is appropriate for an experiment.
+The reference script samples exact, dimensionless point values for code verification. Run your own solver and compare like quantities. A physical validation study still requires independent evidence.
 
 ## Verification checklist
 
@@ -126,7 +145,7 @@ Before trusting a result that used this planner, record concrete evidence for ea
 
 ### Input Validation
 
-All inputs are command-line arguments parsed by `argparse`; validation happens in `plan_vv` (and partly in the parser). Any rejected input causes the script to print the error to stderr and exit with code `2`.
+Both scripts use `argparse`. The reference script rejects nonfinite numbers and checks the computed fields before emitting JSON. The planner validates arguments in `plan_vv` and the parser. Rejected planner inputs produce an error on stderr and exit code `2`.
 
 - `dimension` must be exactly `1`, `2`, or `3`; any other integer is rejected.
 - `expected_order` must be a positive, finite number (NaN, infinity, zero, and negatives are rejected).
@@ -137,7 +156,7 @@ All inputs are command-line arguments parsed by `argparse`; validation happens i
 
 ### File Access
 
-- The script reads and writes no files; all I/O is command-line args -> stdout JSON (or a short plain-text summary), with errors on stderr.
+- Both scripts take command-line arguments and write their results to stdout. The reference script also writes structured errors to stdout in JSON mode. Neither script needs input files.
 - Because no filesystem paths are accepted or constructed, there is no path-traversal surface and no path-sandboxing logic is needed.
 - The only DoS-relevant size limit is the 256-character cap on `model` and `quantity`; numeric outputs are bounded by the validated inputs.
 
@@ -145,7 +164,7 @@ All inputs are command-line arguments parsed by `argparse`; validation happens i
 
 The frontmatter declares `allowed-tools: Read, Bash, Write, Grep, Glob`.
 
-- `Bash` is used solely to run the bundled `scripts/benchmark_mms_planner.py` (e.g. the `python3 ... --json` invocation in the Workflow).
+- `Bash` runs the bundled `scripts/benchmark_mms_planner.py` and `scripts/diffusion_reference.py` commands shown in the workflow.
 - `Read`, `Grep`, and `Glob` are for inspecting the skill's own files and references (e.g. `references/vv_patterns.md`) when planning.
 - `Write` supports turning the returned protocol into test stubs or checklist files; the planner script itself never writes.
 
@@ -162,6 +181,7 @@ The frontmatter declares `allowed-tools: Read, Bash, Write, Grep, Glob`.
 
 ## Version History
 
+- 1.2.0 adds exact data for 1D heat decay and a 2D manufactured diffusion problem.
 - 1.1.4: Let methods below first order pass their own acceptance threshold.
 - 1.1.3: Add a "Verification checklist" (evidence-based items tied to the planner's
   `refinement_protocol`, `mms_plan`, `acceptance_criteria`, and `warnings`) and a

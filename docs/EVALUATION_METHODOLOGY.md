@@ -29,14 +29,15 @@ A skill can fail in two independent ways, so we test for both:
 
 ### Layer 1 — deterministic `script_checks` (100% coverage)
 
-Every one of the **115 eval cases** carries machine-checkable `script_checks`
-that run the script and assert its exact `--json` output (**131 checks, 725
+Every one of the **116 eval cases** carries machine-checkable `script_checks`
+that run the script and assert its exact `--json` output (**134 checks, 736
 assertions**). This is the durable guard against the single largest defect class
 we found — *documentation drifting from code* — and it runs in CI with no LLM or
 network. Coverage is enforced: a stale or missing check fails the build.
 
-The [2026-10-20 deterministic evaluation](evaluations/2026-10-20.md) records the
-new defect-focused scenarios, current totals and the boundary with live-agent evidence.
+The [2026-10-20 deterministic evaluation](evaluations/2026-10-20.md) records
+the totals for that release. The new diffusion case adds three checks and
+eleven assertions for exact values, variable diffusivity and boundary fluxes.
 
 ### Layer 2 & 3 — agent evaluation support
 
