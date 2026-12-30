@@ -1,0 +1,65 @@
+{
+  "evals": [
+    {
+      "id": "bilinear_benchmark",
+      "prompt": "Check my sensitivity estimator against Z = 5 + X + 2Y + 3XY with independent inputs uniform on [-1, 1]. What moments and Sobol indices should I recover?",
+      "expected_outputs": ["mean", "variance", "first-order, interaction and total-effect indices"],
+      "assertions": ["Reports mean 5 and variance 8/3.", "Attributes 3/8 of the variance to the interaction."],
+      "script_checks": [
+        {
+          "description": "Check the mixed main and interaction effects against the analytic decomposition",
+          "cmd": ["scripts/analytical_uq.py", "--a", "1", "--b", "2", "--c", "5", "--d", "3", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": 5},
+            {"path": "results.variance", "op": "approx", "value": 2.6666666666666665},
+            {"path": "results.sobol.first_x", "op": "eq", "value": 0.125},
+            {"path": "results.sobol.first_y", "op": "eq", "value": 0.5},
+            {"path": "results.sobol.interaction_xy", "op": "eq", "value": 0.375},
+            {"path": "results.sobol.total_x", "op": "eq", "value": 0.5},
+            {"path": "results.sobol.total_y", "op": "eq", "value": 0.875}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pure_interaction",
+      "prompt": "Both first-order indices vanish for Z = -3XY with independent uniform inputs on [-1, 1]. Can I drop either variable?",
+      "expected_outputs": ["zero first-order effects", "unit total effects"],
+      "assertions": ["Keeps both inputs because all variance comes from their interaction."],
+      "script_checks": [
+        {
+          "description": "Pure interaction leaves neither variable removable",
+          "cmd": ["scripts/analytical_uq.py", "--a", "0", "--b", "0", "--d", "-3", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.variance", "op": "eq", "value": 1},
+            {"path": "results.sobol.first_x", "op": "eq", "value": 0},
+            {"path": "results.sobol.first_y", "op": "eq", "value": 0},
+            {"path": "results.sobol.interaction_xy", "op": "eq", "value": 1},
+            {"path": "results.sobol.total_x", "op": "eq", "value": 1},
+            {"path": "results.sobol.total_y", "op": "eq", "value": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "constant_response",
+      "prompt": "My benchmark gives -2 for every input pair. How should the variance and normalized sensitivity indices be reported?",
+      "expected_outputs": ["zero variance", "undefined Sobol indices"],
+      "assertions": ["Reports null indices because there is no variance to normalize."],
+      "script_checks": [
+        {
+          "description": "Constant output has no normalized indices",
+          "cmd": ["scripts/analytical_uq.py", "--a", "0", "--b", "0", "--c", "-2", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": -2},
+            {"path": "results.variance", "op": "eq", "value": 0},
+            {"path": "results.sobol", "op": "eq", "value": null}
+          ]
+        }
+      ]
+    }
+  ]
+}

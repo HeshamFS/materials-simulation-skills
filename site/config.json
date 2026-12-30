@@ -51,11 +51,6 @@
       "note": "PBS is in review in pull request #15"
     },
     {
-      "title": "Uncertainty quantification",
-      "about": "Propagate input uncertainty and report mean, variance and sensitivity indices, tested on functions with known answers.",
-      "issue": 5
-    },
-    {
       "title": "Spectral and multigrid methods",
       "about": "Convergence rates and factors that can be checked against mathematics.",
       "issue": 6
@@ -105,6 +100,7 @@
     "simulation-orchestrator": "Generate parameter sweeps, track the jobs and collect the results.",
     "simulation-validator": "Check a simulation before, during and after the run.",
     "workflow-engine-mapper": "Decide between atomate2, jobflow, AiiDA, pyiron or a plain script.",
-    "benchmark-and-mms-planner": "Plan the benchmarks and manufactured solutions that put a solver to the test."
+    "benchmark-and-mms-planner": "Plan the benchmarks and manufactured solutions that put a solver to the test.",
+    "uncertainty-quantification": "Check mean, variance and Sobol indices against analytical values."
   }
 }

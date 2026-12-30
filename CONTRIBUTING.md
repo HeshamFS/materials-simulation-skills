@@ -2,7 +2,7 @@
 
 Thanks for your interest in contributing! This project provides open-source **Agent Skills** for computational materials science and numerical simulation workflows. Each skill is a structured folder (SKILL.md + scripts + references) that AI agents discover by name and load on demand.
 
-Our goal is to grow from the current 24 skills across 8 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
+Our goal is to grow from the current 25 skills across 8 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
 
 All contributors are expected to follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
@@ -526,7 +526,7 @@ The project is organized into categories. Seven categories currently contain ski
 | core-numerical | 8 skills | Foundational numerical methods and analysis tools |
 | simulation-workflow | 7 skills | End-to-end simulation management and automation |
 | materials-physics | Open | Material behavior, constitutive models, physical properties |
-| verification-validation | 1 skill | Code verification, benchmarking, uncertainty quantification |
+| verification-validation | 2 skills | Code verification, benchmarking, uncertainty quantification |
 | data-management | 1 skill | Data formats, reproducibility packaging, checkpointing |
 | hpc-deployment | 2 skills | Parallel computing, job scheduling, build systems |
 | ontology | 3 skills | Materials science ontology exploration, mapping, and validation |
@@ -558,11 +558,12 @@ The project is organized into categories. Seven categories currently contain ski
 | workflow-engine-mapper | Map simulations onto jobflow, atomate2, AiiDA, pyiron, or simpler scripts with DAG, provenance, restartability, and storage guidance |
 | md-analysis-planner | Plan MD post-processing for RDF, MSD/diffusion, VACF/VDOS, coordination, stress-strain, equilibration checks, and trajectory handling |
 
-### verification-validation/ (1 skill)
+### verification-validation/ (2 skills)
 
 | Skill | Description |
 |-------|-------------|
 | benchmark-and-mms-planner | Plan manufactured solutions, canonical benchmarks, grid/time refinement, uncertainty propagation, and pass/fail validation reports |
+| uncertainty-quantification | Verify moments and Sobol indices with a bilinear benchmark |
 
 Contributions welcome: expand this category with code-to-code comparison, validation evidence grading, experimental benchmark selection, and uncertainty budgeting workflows.
 
