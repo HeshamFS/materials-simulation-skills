@@ -26,7 +26,7 @@ Every skill is classified by its tool-access surface:
 
 | Tier | Criteria | Skills |
 |------|----------|--------|
-| **HIGH** | Has `Bash` (can execute scripts) | 24 — all bundled skills ship tested Python CLI scripts and declare `Bash` in `allowed-tools` (enforced by `mss validate`) |
+| **HIGH** | Has `Bash` (can execute scripts) | 25 — all bundled skills ship tested Python CLI scripts and declare `Bash` in `allowed-tools` (enforced by `mss validate`) |
 | **MEDIUM** | Has `Write` but no `Bash` | 0 — reserved for future non-script skills that write files without executing commands |
 | **LOW** | Read/Grep/Glob only | 0 — reserved for future pure-guidance read-only skills without executable scripts |
 

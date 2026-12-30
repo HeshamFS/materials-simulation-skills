@@ -2,7 +2,7 @@
 
 Thanks for your interest in contributing! This project provides open-source **Agent Skills** for computational materials science and numerical simulation workflows. Each skill is a structured folder (SKILL.md + scripts + references) that AI agents discover by name and load on demand.
 
-Our goal is to grow from the current 24 skills across 8 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
+Our goal is to grow from the current 25 skills across 8 active categories to approximately **38 skills across 9 categories**, covering everything from core numerical methods to materials physics, HPC deployment, and robustness techniques. Every contribution -- whether a new skill, a bug fix, improved documentation, or better tests -- helps the community build more reliable simulation workflows.
 
 All contributors are expected to follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
@@ -517,7 +517,7 @@ version-stable substring (e.g. `"invalid choice"`), not the formatted choice lis
 
 ## Skill Taxonomy & Roadmap
 
-The project is organized into categories. Seven categories currently contain skills; the remaining directions are open areas where the community can propose and build new skills over time.
+Eight categories currently contain skills. Contributors can propose new skills in the remaining areas.
 
 ### Overview
 
@@ -528,7 +528,8 @@ The project is organized into categories. Seven categories currently contain ski
 | materials-physics | Open | Material behavior, constitutive models, physical properties |
 | verification-validation | 1 skill | Code verification, benchmarking, uncertainty quantification |
 | data-management | 1 skill | Data formats, reproducibility packaging, checkpointing |
-| hpc-deployment | 2 skills | Parallel computing, job scheduling, build systems |
+| hpc-deployment | 3 skills | Parallel computing, job scheduling, build systems |
+| meta | 1 skill | Evaluate agent skills against a baseline |
 | ontology | 3 skills | Materials science ontology exploration, mapping, and validation |
 | simulation-patterns | Open | Multi-physics coupling, transient strategies, inverse methods |
 | robustness | 1 skill | Handling discontinuities, numerical artifacts, difficult physics |
@@ -574,14 +575,15 @@ Contributions welcome: expand this category with code-to-code comparison, valida
 
 Contributions welcome: expand this category with HDF5/VTK conversion, checkpoint design, visualization planning, OPTIMADE/NOMAD export helpers, and data lifecycle workflows.
 
-### hpc-deployment/ (2 skills)
+### hpc-deployment/ (3 skills)
 
 | Skill | Description |
 |-------|-------------|
 | slurm-job-script-generator | Generate `sbatch` scripts, sanity-check resource requests, and standardize `#SBATCH` directives |
+| pbs-job-script-generator | Generate PBS Professional and OpenPBS headers for uniform MPI and OpenMP requests |
 | hpc-runtime-doctor | Diagnose modules, MPI/OpenMP/GPU layout, Kokkos/CUDA hints, scratch paths, job arrays, restart strategy, scheduler portability, walltime, and resource mismatch |
 
-Contributions welcome: expand this category with PBS/LSF templates, MPI decomposition planners, build toolchains, and cluster-friendly profiling workflows.
+Contributions welcome: expand this category with LSF templates, MPI decomposition planners, build toolchains, and cluster-friendly profiling workflows.
 
 ### ontology/ (3 skills)
 
