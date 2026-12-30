@@ -7,7 +7,11 @@ import re
 
 _MAX_JOB_NAME_LENGTH = 63
 _CLASSIC_JOB_NAME_LENGTH = 15
-_MAX_QUEUE_LENGTH = 15
+_MAX_QUEUE_LENGTH = 63
+_OPENPBS_QUEUE_LENGTH = 15
+_MAX_ACCOUNT_LENGTH = 63
+_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+_HOST_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 _MAX_NODES = 100_000
 _MAX_CPUS_PER_CHUNK = 4_096
 _MAX_MEM_GB = 1_048_576
@@ -22,6 +26,7 @@ def build_header(
     cpus_per_task: int = 1,
     mem_gb: int | None = None,
     queue: str | None = None,
+    account: str | None = None,
     place: str | None = None,
 ) -> dict[str, str | list[str]]:
     """Map a uniform MPI/OpenMP resource request to PBS directives."""
@@ -30,10 +35,13 @@ def build_header(
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", job_name):
         raise ValueError("job-name must start with a letter and contain only letters, digits, _ and -")
     if queue is not None:
-        if len(queue) > _MAX_QUEUE_LENGTH:
-            raise ValueError(f"queue must be at most {_MAX_QUEUE_LENGTH} characters")
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", queue):
-            raise ValueError("queue must start with a letter or digit and contain only letters, digits, ., _ and -")
+        name, separator, server = queue.partition("@")
+        if len(name) > _MAX_QUEUE_LENGTH or not _IDENTIFIER.fullmatch(name):
+            raise ValueError(f"queue name must be a valid identifier of at most {_MAX_QUEUE_LENGTH} characters")
+        if separator and (len(server) > 253 or not all(_HOST_LABEL.fullmatch(part) for part in server.split("."))):
+            raise ValueError("queue must be a queue name or queue@server with a valid hostname")
+    if account is not None and (len(account) > _MAX_ACCOUNT_LENGTH or not _IDENTIFIER.fullmatch(account)):
+        raise ValueError(f"account must be a valid identifier of at most {_MAX_ACCOUNT_LENGTH} characters")
     if place is not None and not re.fullmatch(r"(?:free|pack|scatter|vscatter)(?::(?:shared|excl|exclhost))?", place):
         raise ValueError("place must be free, pack, scatter or vscatter, optionally followed by :shared, :excl or :exclhost")
 
@@ -72,6 +80,8 @@ def build_header(
         directives.append(f"#PBS -l place={place}")
     if queue is not None:
         directives.append(f"#PBS -q {queue}")
+    if account is not None:
+        directives.append(f"#PBS -A {account}")
     header = "\n".join(["#!/bin/bash", *directives, ""])
     return {"header": header, "directives": directives}
 
@@ -84,7 +94,8 @@ def main() -> None:
     parser.add_argument("--ntasks-per-node", type=int, default=1, help="MPI ranks per chunk")
     parser.add_argument("--cpus-per-task", type=int, default=1, help="OpenMP threads per MPI rank")
     parser.add_argument("--mem-gb", type=int, help="Memory in GB per chunk")
-    parser.add_argument("--queue", help="Optional local PBS queue")
+    parser.add_argument("--queue", help="PBS queue or queue@server")
+    parser.add_argument("--account", help="PBS accounting identifier for -A")
     parser.add_argument("--place", help="Optional PBS chunk arrangement, e.g. scatter or scatter:exclhost")
     parser.add_argument("--json", action="store_true", help="Return a structured result")
     args = vars(parser.parse_args())
@@ -97,8 +108,10 @@ def main() -> None:
         notes = []
         if len(args["job_name"]) > _CLASSIC_JOB_NAME_LENGTH:
             notes.append(f"Classic PBS installations may limit job names to {_CLASSIC_JOB_NAME_LENGTH} characters.")
+        if args["queue"] and len(args["queue"].partition("@")[0]) > _OPENPBS_QUEUE_LENGTH:
+            notes.append(f"OpenPBS 23.06.06 limits queue names to {_OPENPBS_QUEUE_LENGTH} characters. Check the site's limit.")
         if args["nodes"] > 1 and args["place"] is None:
-            notes.append("PBS may place multiple chunks on the same host. Use --place scatter to request separate hosts.")
+            notes.append("PBS may place multiple chunks on the same host. Use --place scatter:exclhost to request a whole host per chunk.")
         print(json.dumps({"inputs": args, "results": results, "notes": notes}, allow_nan=False))
     else:
         print(results["header"], end="")

@@ -29,6 +29,19 @@ def test_explicit_chunk_placement():
     [
         ({"job_name": "bad name"}, "job-name"),
         ({"queue": "bad queue"}, "queue"),
+        ({"queue": "compute@"}, "queue"),
+        ({"queue": "@server"}, "queue"),
+        ({"queue": "compute@pbs@server"}, "queue"),
+        ({"queue": "compute@pbs..example"}, "queue"),
+        ({"queue": "compute@-pbs"}, "queue"),
+        ({"queue": "compute@pbs\n#PBS -A other"}, "queue"),
+        ({"queue": "compute@" + "x" * 64}, "queue"),
+        ({"queue": "compute@" + ".".join(["x" * 63] * 4)}, "queue"),
+        ({"account": ""}, "account"),
+        ({"account": "-q"}, "account"),
+        ({"account": "project other"}, "account"),
+        ({"account": "project\n#PBS -q other"}, "account"),
+        ({"account": "a" * 64}, "account"),
         ({"place": "scatter\n#PBS -q compute"}, "place"),
         ({"place": "pack:scatter"}, "place"),
         ({"walltime": "01:60:00"}, "HH:MM:SS"),
@@ -61,10 +74,12 @@ def test_resource_limits(field, maximum, directive):
 
 def test_pbs_identifier_and_walltime_limits():
     job_name = "a" * 63
-    queue = "q" * 15
-    output = pbs.build_header(job_name=job_name, walltime="999:59:59", queue=queue)
+    queue = "q" * 63
+    account = "a" * 63
+    output = pbs.build_header(job_name=job_name, walltime="999:59:59", queue=queue + "@pbs", account=account)
     assert f"#PBS -N {job_name}" in output["directives"]
-    assert f"#PBS -q {queue}" in output["directives"]
+    assert f"#PBS -q {queue}@pbs" in output["directives"]
+    assert f"#PBS -A {account}" in output["directives"]
     assert "#PBS -l walltime=999:59:59" in output["directives"]
 
     with pytest.raises(ValueError, match="job-name"):

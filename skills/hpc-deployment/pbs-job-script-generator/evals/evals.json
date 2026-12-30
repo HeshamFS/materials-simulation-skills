@@ -22,7 +22,7 @@
             {"path": "results.directives", "op": "contains", "value": "#PBS -l select=2:ncpus=32:mpiprocs=4:ompthreads=8:mem=32gb"},
             {"path": "results.directives", "op": "contains", "value": "#PBS -l walltime=00:30:00"},
             {"path": "results.directives", "op": "contains", "value": "#PBS -q compute"},
-            {"path": "notes", "op": "contains", "value": "PBS may place multiple chunks on the same host. Use --place scatter to request separate hosts."}
+            {"path": "notes", "op": "contains", "value": "PBS may place multiple chunks on the same host. Use --place scatter:exclhost to request a whole host per chunk."}
           ]
         }
       ]
@@ -72,20 +72,23 @@
     },
     {
       "id": 4,
-      "prompt": "Generate a PBS header for two MPI chunks that run on separate physical hosts.",
-      "expected_output": "The request uses select=2 and explicit scatter placement.",
-      "assertions": ["Scatter placement is emitted on its own resource line."],
+      "prompt": "Generate a PBS header for two MPI chunks with a whole host each, charging account P123 in the compute queue at pbs.example.org.",
+      "expected_output": "The request uses select=2 and scatter:exclhost with the specified destination and account.",
+      "assertions": ["Placement, destination and accounting each have a separate directive."],
       "script_checks": [
         {
-          "description": "Request separate hosts explicitly",
+          "description": "Request exclusive hosts on a named PBS server",
           "cmd": [
             "scripts/pbs_script_generator.py", "--job-name", "spread",
-            "--time", "00:30:00", "--nodes", "2", "--place", "scatter", "--json"
+            "--time", "00:30:00", "--nodes", "2", "--place", "scatter:exclhost",
+            "--queue", "compute@pbs.example.org", "--account", "P123", "--json"
           ],
           "expect_exit": 0,
           "assert": [
             {"path": "results.directives", "op": "contains", "value": "#PBS -l select=2:ncpus=1:mpiprocs=1:ompthreads=1"},
-            {"path": "results.directives", "op": "contains", "value": "#PBS -l place=scatter"},
+            {"path": "results.directives", "op": "contains", "value": "#PBS -l place=scatter:exclhost"},
+            {"path": "results.directives", "op": "contains", "value": "#PBS -q compute@pbs.example.org"},
+            {"path": "results.directives", "op": "contains", "value": "#PBS -A P123"},
             {"path": "notes", "op": "eq", "value": []}
           ]
         }

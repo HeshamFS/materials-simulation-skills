@@ -32,18 +32,35 @@ def test_pbs_cli_equivalent_text_and_json(place):
         "cpus_per_task": 8,
         "mem_gb": 32,
         "queue": None,
+        "account": None,
         "place": place,
     }
     output = payload["results"]
     if place is None:
         assert not any("place=" in directive for directive in output["directives"])
-        assert any("same host" in note and "--place scatter" in note for note in payload["notes"])
+        assert any("same host" in note and "--place scatter:exclhost" in note for note in payload["notes"])
     else:
         assert "#PBS -l place=scatter" in output["directives"]
         assert payload["notes"] == []
     assert result.stdout == output["header"]
     assert "#PBS -l select=2:ncpus=32:mpiprocs=4:ompthreads=8:mem=32gb" in output["directives"]
     assert "#PBS -l walltime=25:00:00" in output["directives"]
+
+
+@pytest.mark.parametrize("queue", ["compute", "debug-scaling-gpu"])
+def test_pbs_cli_destination_and_account(queue):
+    destination = queue + "@pbs-1.example.org"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--job-name", "run", "--time", "00:10:00",
+         "--queue", destination, "--account", "P_10.gpu-2", "--json"],
+        text=True, capture_output=True, check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["inputs"]["queue"] == destination
+    assert payload["inputs"]["account"] == "P_10.gpu-2"
+    assert f"#PBS -q {destination}" in payload["results"]["directives"]
+    assert "#PBS -A P_10.gpu-2" in payload["results"]["directives"]
+    assert any("15" in note for note in payload["notes"]) == (len(queue) > 15)
 
 
 def test_pbs_cli_invalid_memory_returns_usage_error():
