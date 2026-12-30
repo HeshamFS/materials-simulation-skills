@@ -1,0 +1,78 @@
+{
+  "skill_name": "lsf-job-script-generator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Generate an LSF header for a 90-minute phase-field run on two hosts with four MPI ranks per host and eight cores per rank. Use queue compute and project P123.",
+      "expected_output": "The job requests eight tasks, four per host, and an affinity of eight cores per task.",
+      "assertions": [
+        "The task count excludes the per-rank threads.",
+        "Placement and core affinity share one quoted resource requirement.",
+        "The queue, accounting project and 90-minute run limit are separate directives."
+      ],
+      "script_checks": [
+        {
+          "description": "Hybrid MPI and OpenMP layout with project accounting",
+          "cmd": [
+            "scripts/lsf_script_generator.py", "--job-name", "phasefield",
+            "--time", "01:30:00", "--nodes", "2", "--ntasks-per-node", "4",
+            "--cpus-per-task", "8", "--queue", "compute", "--project", "P123", "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {
+              "path": "results.directives",
+              "op": "eq",
+              "value": [
+                "#BSUB -J phasefield",
+                "#BSUB -n 8",
+                "#BSUB -R \"span[ptile=4] affinity[core(8)]\"",
+                "#BSUB -W 1:30",
+                "#BSUB -q compute",
+                "#BSUB -P P123"
+              ]
+            },
+            {"path": "notes", "op": "contains", "value": "Confirm LSF affinity support and check OMP_NUM_THREADS against the requested cores per task."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Request three hosts with two single-threaded MPI ranks each for a five-minute scaling check. Leave queue and project at the site defaults.",
+      "expected_output": "Request six tasks, with two tasks per host and no affinity override.",
+      "assertions": ["The four directives specify the name, task count, placement and run limit."],
+      "script_checks": [
+        {
+          "description": "Pure MPI run without optional site directives",
+          "cmd": [
+            "scripts/lsf_script_generator.py", "--job-name", "scaling",
+            "--time", "0:05:00", "--nodes", "3", "--ntasks-per-node", "2", "--json"
+          ],
+          "expect_exit": 0,
+          "assert": [
+            {
+              "path": "results.header",
+              "op": "eq",
+              "value": "#!/bin/bash\n#BSUB -J scaling\n#BSUB -n 6\n#BSUB -R \"span[ptile=2]\"\n#BSUB -W 0:05\n"
+            },
+            {"path": "inputs.cpus_per_task", "op": "eq", "value": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Set the LSF run limit to exactly five minutes and ten seconds.",
+      "expected_output": "Reject a duration that LSF -W cannot express in whole minutes.",
+      "assertions": ["The generator exits with a usage error instead of changing the requested limit."],
+      "script_checks": [
+        {
+          "description": "Nonzero seconds are not silently rounded",
+          "cmd": ["scripts/lsf_script_generator.py", "--job-name", "short", "--time", "0:05:10", "--json"],
+          "expect_exit": 2
+        }
+      ]
+    }
+  ]
+}

@@ -42,6 +42,7 @@
       "strict": false,
       "skills": [
         "./skills/hpc-deployment/hpc-runtime-doctor",
+        "./skills/hpc-deployment/lsf-job-script-generator",
         "./skills/hpc-deployment/pbs-job-script-generator",
         "./skills/hpc-deployment/slurm-job-script-generator"
       ]
@@ -139,6 +140,7 @@
         "./skills/data-management/fair-simulation-packager",
         "./skills/hpc-deployment/hpc-runtime-doctor",
         "./skills/core-numerical/linear-solvers",
+        "./skills/hpc-deployment/lsf-job-script-generator",
         "./skills/simulation-workflow/md-analysis-planner",
         "./skills/core-numerical/mesh-generation",
         "./skills/core-numerical/nonlinear-solvers",

@@ -2,10 +2,10 @@
   "schema": "materials-simulation-skills.index.v1",
   "repository": "HeshamFS/materials-simulation-skills",
   "summary": {
-    "skills": 25,
-    "scripts": 79,
-    "eval_cases": 119,
-    "deterministic_checks": 135,
+    "skills": 26,
+    "scripts": 80,
+    "eval_cases": 122,
+    "deterministic_checks": 138,
     "eval_coverage": 1.0,
     "categories": [
       "core-numerical",
@@ -310,6 +310,33 @@
         "MPI Standard (MPI Forum) process/rank model",
         "OpenMP API specification (OMP_NUM_THREADS thread/task affinity)",
         "NVIDIA CUDA programming model and Kokkos performance-portability backend"
+      ],
+      "depends_on": []
+    },
+    {
+      "name": "lsf-job-script-generator",
+      "category": "hpc-deployment",
+      "path": "skills/hpc-deployment/lsf-job-script-generator",
+      "description": "Generates IBM Spectrum LSF job headers for uniform MPI and OpenMP workloads. Use when translating a CPU layout to bsub directives or checking task counts, placement, core affinity, run limits, queues and projects before submission.",
+      "version": "1.0.0",
+      "security_tier": "high",
+      "allowed_tools": [
+        "Read",
+        "Bash"
+      ],
+      "scripts": 1,
+      "eval_cases": 3,
+      "deterministic_checks": 3,
+      "eval_coverage": 1.0,
+      "last_evaluated": "",
+      "last_deterministic_eval": "2026-12-31",
+      "agent_evaluation_status": "not_revalidated",
+      "standards": [
+        "IBM Spectrum LSF 10.1, job scripts: https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=bsub-write-job-scripts",
+        "IBM Spectrum LSF 10.1, bsub -n: https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=o-n-1",
+        "IBM Spectrum LSF 10.1, span: https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=strings-span-string",
+        "IBM Spectrum LSF 10.1, affinity examples: https://www.ibm.com/docs/en/SSWRJV_10.1.0/pdf/spectrum-lsf-10.1.0-documentation.pdf#page=761",
+        "IBM Spectrum LSF 10.1, bsub -W: https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=o-w-1"
       ],
       "depends_on": []
     },
@@ -779,6 +806,7 @@
       "description": "All hpc deployment skills.",
       "skills": [
         "hpc-runtime-doctor",
+        "lsf-job-script-generator",
         "pbs-job-script-generator",
         "slurm-job-script-generator"
       ]
@@ -868,6 +896,7 @@
         "fair-simulation-packager",
         "hpc-runtime-doctor",
         "linear-solvers",
+        "lsf-job-script-generator",
         "md-analysis-planner",
         "mesh-generation",
         "nonlinear-solvers",

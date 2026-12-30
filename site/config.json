@@ -45,12 +45,6 @@
   ],
   "planned": [
     {
-      "title": "LSF job scripts",
-      "about": "Translate a resource request into LSF directives.",
-      "issue": 4,
-      "note": "The PBS generator is available. LSF remains open."
-    },
-    {
       "title": "Uncertainty quantification",
       "about": "Propagate input uncertainty and report mean, variance and sensitivity indices, tested on functions with known answers.",
       "issue": 5
@@ -92,6 +86,7 @@
     "time-stepping": "Plan the time step, ramp-up, output times and checkpoints.",
     "fair-simulation-packager": "Package inputs, outputs, units and hashes so others can reproduce the run.",
     "hpc-runtime-doctor": "Find out why a cluster job failed, stalled or ran slowly.",
+    "lsf-job-script-generator": "Generate IBM Spectrum LSF headers with MPI task placement and core affinity.",
     "pbs-job-script-generator": "Generate a PBS header with MPI ranks, threads, memory, placement and accounting.",
     "slurm-job-script-generator": "Get a correct sbatch script, with conflicting requests flagged.",
     "skill-evaluator": "Test whether a skill actually helps an agent, on any agent CLI.",
