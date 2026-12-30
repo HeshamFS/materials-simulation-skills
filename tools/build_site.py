@@ -22,7 +22,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
-ACRONYMS = {"hpc": "HPC", "slurm": "SLURM", "fair": "FAIR", "md": "MD", "mms": "MMS"}
+ACRONYMS = {
+    "hpc": "HPC",
+    "slurm": "SLURM",
+    "pbs": "PBS",
+    "lsf": "LSF",
+    "fair": "FAIR",
+    "md": "MD",
+    "mms": "MMS",
+    "uq": "UQ",
+    "dft": "DFT",
+}
 MAX_EXAMPLES = 3
 MAX_LINES = 46
 

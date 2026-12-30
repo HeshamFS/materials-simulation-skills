@@ -44,6 +44,10 @@ labels: skill-proposal, enhancement
 
 <!-- What references/ docs would the skill need? Link textbooks, papers, or standards if applicable. -->
 
+## Independent Verification Plan
+
+<!-- How will correctness be verified independently of self-authored unit tests (e.g., independent solver/quadrature check, live scheduler output, real external schema fixtures, or domain-expert review)? -->
+
 ## Dependencies
 
 - [x] NumPy only (preferred)
