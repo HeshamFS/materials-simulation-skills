@@ -104,17 +104,18 @@ def main() -> None:
         results = build_header(**args)
     except ValueError as exc:
         parser.error(str(exc))
-    if as_json:
-        notes = []
-        if len(args["job_name"]) > _CLASSIC_JOB_NAME_LENGTH:
-            notes.append(f"Classic PBS installations may limit job names to {_CLASSIC_JOB_NAME_LENGTH} characters.")
-        if args["queue"] and len(args["queue"].partition("@")[0]) > _OPENPBS_QUEUE_LENGTH:
-            notes.append(f"OpenPBS 23.06.06 limits queue names to {_OPENPBS_QUEUE_LENGTH} characters. Check the site's limit.")
-        if args["nodes"] > 1 and args["place"] is None:
-            notes.append("PBS may place multiple chunks on the same host. Use --place scatter:exclhost to request a whole host per chunk.")
-        print(json.dumps({"inputs": args, "results": results, "notes": notes}, allow_nan=False))
     else:
-        print(results["header"], end="")
+        if as_json:
+            notes = []
+            if len(args["job_name"]) > _CLASSIC_JOB_NAME_LENGTH:
+                notes.append(f"Classic PBS installations may limit job names to {_CLASSIC_JOB_NAME_LENGTH} characters.")
+            if args["queue"] and len(args["queue"].partition("@")[0]) > _OPENPBS_QUEUE_LENGTH:
+                notes.append(f"OpenPBS 23.06.06 limits queue names to {_OPENPBS_QUEUE_LENGTH} characters. Check the site's limit.")
+            if args["nodes"] > 1 and args["place"] is None:
+                notes.append("PBS may place multiple chunks on the same host. Use --place scatter:exclhost to request a whole host per chunk.")
+            print(json.dumps({"inputs": args, "results": results, "notes": notes}, allow_nan=False))
+        else:
+            print(results["header"], end="")
 
 
 if __name__ == "__main__":
