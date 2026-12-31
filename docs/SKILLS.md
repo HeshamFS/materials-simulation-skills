@@ -4,7 +4,7 @@ The full list of skills. For a machine-readable version (with versions, security
 tiers, eval coverage, and bundles) see [`skills_index.json`](../skills_index.json),
 or run `mss list` / `mss index`.
 
-**25 skills** across 8 categories.
+**26 skills** across 8 categories.
 
 ## Core Numerical (`skills/core-numerical/`)
 
@@ -50,6 +50,7 @@ Deployment and job submission tooling for running simulations on HPC systems.
 | Skill | What it does |
 |-------|-------------|
 | `benchmark-and-mms-planner` | Plan manufactured solutions, canonical benchmarks, refinement protocols, uncertainty propagation, and pass/fail reports |
+| `uncertainty-quantification` | Propagate Gaussian or uniform inputs and check sensitivity estimates against bilinear, Ishigami and Sobol G benchmarks |
 
 ## Data Management (`skills/data-management/`)
 
@@ -123,7 +124,7 @@ skills/
     core-numerical/          # 8 skills: stability, solvers, meshing, convergence, ...
     simulation-workflow/     # 7 skills: validation, optimization, orchestration, ...
     hpc-deployment/          # 3 skills: PBS and SLURM generation, runtime diagnosis
-    verification-validation/ # 1 skill: MMS and benchmark planning
+    verification-validation/ # 2 skills: MMS planning and uncertainty quantification
     data-management/         # 1 skill: FAIR simulation packaging
     robustness/              # 1 skill: simulation failure triage
     ontology/                # 3 skills: ontology exploration, mapping, validation

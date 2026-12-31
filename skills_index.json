@@ -2,10 +2,10 @@
   "schema": "materials-simulation-skills.index.v1",
   "repository": "HeshamFS/materials-simulation-skills",
   "summary": {
-    "skills": 25,
-    "scripts": 79,
-    "eval_cases": 119,
-    "deterministic_checks": 135,
+    "skills": 26,
+    "scripts": 80,
+    "eval_cases": 125,
+    "deterministic_checks": 141,
     "eval_coverage": 1.0,
     "categories": [
       "core-numerical",
@@ -747,6 +747,31 @@
         "Celik et al. (2008), GCI procedure (Richardson-extrapolation grid-convergence index)"
       ],
       "depends_on": []
+    },
+    {
+      "name": "uncertainty-quantification",
+      "category": "verification-validation",
+      "path": "skills/verification-validation/uncertainty-quantification",
+      "description": "Propagates independent uniform or Gaussian inputs through a bilinear response and computes analytical Ishigami and Sobol G benchmarks. Use when checking Monte Carlo sensitivity estimates, diagnosing interactions or quantifying uncertainty in a product such as elastic modulus times strain.",
+      "version": "1.1.0",
+      "security_tier": "high",
+      "allowed_tools": [
+        "Read",
+        "Bash"
+      ],
+      "scripts": 1,
+      "eval_cases": 6,
+      "deterministic_checks": 6,
+      "eval_coverage": 1.0,
+      "last_evaluated": "",
+      "last_deterministic_eval": "2026-12-31",
+      "agent_evaluation_status": "not_revalidated",
+      "standards": [
+        "Ishigami and Homma (1990), An importance quantification technique in uncertainty analysis for computer models, doi:10.1109/ISUMA.1990.151285",
+        "Sobol (2001), Global sensitivity indices for nonlinear mathematical models and their Monte Carlo estimates, doi:10.1016/S0378-4754(00)00270-6",
+        "Saltelli et al. (2010), Variance based sensitivity analysis of model output, doi:10.1016/j.cpc.2009.09.018"
+      ],
+      "depends_on": []
     }
   ],
   "bundles": [
@@ -828,7 +853,8 @@
       "kind": "category",
       "description": "All verification validation skills.",
       "skills": [
-        "benchmark-and-mms-planner"
+        "benchmark-and-mms-planner",
+        "uncertainty-quantification"
       ]
     },
     {
@@ -885,6 +911,7 @@
         "simulation-validator",
         "slurm-job-script-generator",
         "time-stepping",
+        "uncertainty-quantification",
         "workflow-engine-mapper"
       ]
     }

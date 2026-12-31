@@ -1,0 +1,134 @@
+{
+  "evals": [
+    {
+      "id": "elastic_stress",
+      "prompt": "For linear elastic stress E times strain, take independent E with mean 200 GPa and standard deviation 10 GPa (Gaussian), and strain uniform on [0.001, 0.003]. How uncertain is stress and which input dominates?",
+      "expected_outputs": ["stress mean and variance", "Sobol indices for E and strain"],
+      "assertions": ["Reports mean 0.4 GPa and variance 413/30000 GPa squared.", "Identifies strain as dominant."],
+      "script_checks": [
+        {
+          "description": "Propagate two non-centered inputs through a product",
+          "cmd": ["scripts/analytical_uq.py", "--a", "0", "--b", "0", "--d", "1", "--x-normal", "200", "10", "--y-uniform", "0.001", "0.003", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "approx", "value": 0.4, "rel_tol": 1e-12},
+            {"path": "results.variance", "op": "approx", "value": 0.013766666666666667, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_x", "op": "approx", "value": 0.029055690072639227, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_y", "op": "approx", "value": 0.9685230024213075, "rel_tol": 1e-12},
+            {"path": "results.sobol.interaction_xy", "op": "approx", "value": 0.002421307506053269, "rel_tol": 1e-12}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ishigami_monte_carlo",
+      "prompt": "On the standard Ishigami function my Monte Carlo estimates for X3 are -0.02 (first order) and 0.25 (total effect). Which is within 0.01 of the analytical index?",
+      "expected_outputs": ["exact moments", "X3 interaction", "absolute errors and tolerance checks"],
+      "assertions": ["Only the total estimate is within tolerance.", "X3 acts through its interaction with X1."],
+      "script_checks": [
+        {
+          "description": "Check Ishigami and retain a negative estimate of an exact zero",
+          "cmd": ["scripts/analytical_uq.py", "--model", "ishigami", "--estimate", "first_3=-0.02", "--estimate", "total_3=0.25", "--atol", "0.01", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": 3.5},
+            {"path": "results.variance", "op": "approx", "value": 13.844587940719256, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_1", "op": "approx", "value": 0.31390519114781146, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_2", "op": "approx", "value": 0.44241114479004084, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_3", "op": "eq", "value": 0},
+            {"path": "results.sobol.interaction_1_3", "op": "approx", "value": 0.2436836640621477, "rel_tol": 1e-12},
+            {"path": "results.sobol.total_1", "op": "approx", "value": 0.5575888552099592, "rel_tol": 1e-12},
+            {"path": "results.sobol.total_3", "op": "approx", "value": 0.2436836640621477, "rel_tol": 1e-12},
+            {"path": "results.comparison.first_3.absolute_error", "op": "eq", "value": 0.02},
+            {"path": "results.comparison.first_3.within_tolerance", "op": "eq", "value": false},
+            {"path": "results.comparison.total_3.within_tolerance", "op": "eq", "value": true}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sobol_g",
+      "prompt": "Check the Sobol G-function with parameters 0, 1 and 4. What variance and total effects should my sensitivity code recover on independent unit uniforms?",
+      "expected_outputs": ["unit mean", "total variance", "first-order and total-effect indices"],
+      "assertions": ["Reports variance 313/675.", "Ranks X1 first for both first-order and total effects."],
+      "script_checks": [
+        {
+          "description": "Check all three G-function factors and their total effects",
+          "cmd": ["scripts/analytical_uq.py", "--model", "sobol-g", "--g-params", "0", "1", "4", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": 1},
+            {"path": "results.variance", "op": "approx", "value": 0.46370370370370373, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_1", "op": "approx", "value": 0.7188498402555911, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_2", "op": "approx", "value": 0.17971246006389777, "rel_tol": 1e-12},
+            {"path": "results.sobol.first_3", "op": "approx", "value": 0.02875399361022364, "rel_tol": 1e-12},
+            {"path": "results.sobol.total_1", "op": "approx", "value": 0.7891373801916933, "rel_tol": 1e-12},
+            {"path": "results.sobol.total_2", "op": "approx", "value": 0.24281150159744408, "rel_tol": 1e-12},
+            {"path": "results.sobol.total_3", "op": "approx", "value": 0.04153354632587859, "rel_tol": 1e-12}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bilinear_benchmark",
+      "prompt": "Check my sensitivity estimator against Z = 5 + X + 2Y + 3XY with independent inputs uniform on [-1, 1]. What moments and Sobol indices should I recover?",
+      "expected_outputs": ["mean", "variance", "first-order, interaction and total-effect indices"],
+      "assertions": ["Reports mean 5 and variance 8/3.", "Attributes 3/8 of the variance to the interaction."],
+      "script_checks": [
+        {
+          "description": "Check the mixed main and interaction effects against the analytic decomposition",
+          "cmd": ["scripts/analytical_uq.py", "--a", "1", "--b", "2", "--c", "5", "--d", "3", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": 5},
+            {"path": "results.variance", "op": "approx", "value": 2.6666666666666665},
+            {"path": "results.sobol.first_x", "op": "eq", "value": 0.125},
+            {"path": "results.sobol.first_y", "op": "eq", "value": 0.5},
+            {"path": "results.sobol.interaction_xy", "op": "eq", "value": 0.375},
+            {"path": "results.sobol.total_x", "op": "eq", "value": 0.5},
+            {"path": "results.sobol.total_y", "op": "eq", "value": 0.875}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pure_interaction",
+      "prompt": "Both first-order indices vanish for Z = -3XY with independent uniform inputs on [-1, 1]. Can I drop either variable?",
+      "expected_outputs": ["zero first-order effects", "unit total effects"],
+      "assertions": ["Keeps both inputs because all variance comes from their interaction."],
+      "script_checks": [
+        {
+          "description": "Pure interaction leaves neither variable removable",
+          "cmd": ["scripts/analytical_uq.py", "--a", "0", "--b", "0", "--d", "-3", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.variance", "op": "eq", "value": 1},
+            {"path": "results.sobol.first_x", "op": "eq", "value": 0},
+            {"path": "results.sobol.first_y", "op": "eq", "value": 0},
+            {"path": "results.sobol.interaction_xy", "op": "eq", "value": 1},
+            {"path": "results.sobol.total_x", "op": "eq", "value": 1},
+            {"path": "results.sobol.total_y", "op": "eq", "value": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "constant_response",
+      "prompt": "My benchmark gives -2 for every input pair. How should the variance and normalized sensitivity indices be reported?",
+      "expected_outputs": ["zero variance", "undefined Sobol indices"],
+      "assertions": ["Reports null indices because there is no variance to normalize."],
+      "script_checks": [
+        {
+          "description": "Constant output has no normalized indices",
+          "cmd": ["scripts/analytical_uq.py", "--a", "0", "--b", "0", "--c", "-2", "--json"],
+          "expect_exit": 0,
+          "assert": [
+            {"path": "results.mean", "op": "eq", "value": -2},
+            {"path": "results.variance", "op": "eq", "value": 0},
+            {"path": "results.sobol", "op": "eq", "value": null}
+          ]
+        }
+      ]
+    }
+  ]
+}

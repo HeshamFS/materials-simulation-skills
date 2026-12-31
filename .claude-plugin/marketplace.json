@@ -96,7 +96,8 @@
       "source": "./",
       "strict": false,
       "skills": [
-        "./skills/verification-validation/benchmark-and-mms-planner"
+        "./skills/verification-validation/benchmark-and-mms-planner",
+        "./skills/verification-validation/uncertainty-quantification"
       ]
     },
     {
@@ -156,6 +157,7 @@
         "./skills/simulation-workflow/simulation-validator",
         "./skills/hpc-deployment/slurm-job-script-generator",
         "./skills/core-numerical/time-stepping",
+        "./skills/verification-validation/uncertainty-quantification",
         "./skills/simulation-workflow/workflow-engine-mapper"
       ]
     }
