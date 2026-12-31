@@ -50,7 +50,7 @@ Deployment and job submission tooling for running simulations on HPC systems.
 | Skill | What it does |
 |-------|-------------|
 | `benchmark-and-mms-planner` | Plan manufactured solutions, canonical benchmarks, refinement protocols, uncertainty propagation, and pass/fail reports |
-| `uncertainty-quantification` | Check mean, variance and Sobol indices against a bilinear benchmark with independent uniform inputs |
+| `uncertainty-quantification` | Propagate Gaussian or uniform inputs and check sensitivity estimates against bilinear, Ishigami and Sobol G benchmarks |
 
 ## Data Management (`skills/data-management/`)
 

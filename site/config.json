@@ -102,6 +102,6 @@
     "simulation-validator": "Check a simulation before, during and after the run.",
     "workflow-engine-mapper": "Decide between atomate2, jobflow, AiiDA, pyiron or a plain script.",
     "benchmark-and-mms-planner": "Plan the benchmarks and manufactured solutions that put a solver to the test.",
-    "uncertainty-quantification": "Check mean, variance and Sobol indices against analytical values."
+    "uncertainty-quantification": "Propagate input uncertainty and check Sobol estimates against analytical benchmarks."
   }
 }
