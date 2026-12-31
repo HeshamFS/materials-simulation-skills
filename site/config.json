@@ -45,10 +45,10 @@
   ],
   "planned": [
     {
-      "title": "PBS and LSF job scripts",
-      "about": "The same resource request as the SLURM generator, for two more schedulers.",
+      "title": "LSF job scripts",
+      "about": "Translate a resource request into LSF directives.",
       "issue": 4,
-      "note": "PBS is in review in pull request #15"
+      "note": "The PBS generator is available. LSF remains open."
     },
     {
       "title": "Spectral and multigrid methods",
@@ -87,6 +87,7 @@
     "time-stepping": "Plan the time step, ramp-up, output times and checkpoints.",
     "fair-simulation-packager": "Package inputs, outputs, units and hashes so others can reproduce the run.",
     "hpc-runtime-doctor": "Find out why a cluster job failed, stalled or ran slowly.",
+    "pbs-job-script-generator": "Generate a PBS header with MPI ranks, threads, memory, placement and accounting.",
     "slurm-job-script-generator": "Get a correct sbatch script, with conflicting requests flagged.",
     "skill-evaluator": "Test whether a skill actually helps an agent, on any agent CLI.",
     "ontology-explorer": "Browse and search the classes and properties in CMSO and ASMO.",
