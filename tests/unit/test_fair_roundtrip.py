@@ -3,6 +3,7 @@ import json
 import math
 import unittest
 from pathlib import Path
+from unittest import mock
 from tempfile import TemporaryDirectory
 
 from tests.unit._utils import load_module
@@ -618,6 +619,27 @@ class TestSchemaValidation(unittest.TestCase):
         self.assertTrue(any("non-zero volume" in error for error in self.mod.validate_structure(broken)))
 
 
+    def test_materials_project_reports_a_malformed_later_matrix_row(self):
+        """A bad second row is a validation error, not a crash (exit 2, not 1)."""
+        doc = copy.deepcopy(self.mp)
+        doc["structure"]["lattice"]["matrix"] = [[4.05, 0.0, 0.0], "bad", [0.0, 0.0, 4.05]]
+        errors = self.mod.validate_materials_project_document(doc)
+        self.assertIn("structure.lattice.matrix.1 must be a list of 3 numbers", errors)
+
+    def test_materials_project_reports_a_short_later_matrix_row(self):
+        doc = copy.deepcopy(self.mp)
+        doc["structure"]["lattice"]["matrix"] = [[4.05, 0.0, 0.0], [0.0, 4.05], [0.0, 0.0, 4.05]]
+        errors = self.mod.validate_materials_project_document(doc)
+        self.assertIn("structure.lattice.matrix.1 must be a list of 3 numbers", errors)
+
+    def test_nomad_reports_a_non_object_system_entry(self):
+        """`system: ["not-a-dict"]` is a validation error, not an AttributeError."""
+        doc = copy.deepcopy(self.nomad)
+        doc["system"] = ["not-a-dict"]
+        errors = self.mod.validate_nomad_document(doc)
+        self.assertIn("system.0 must be an object", errors)
+
+
 class TestFileLoading(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -655,6 +677,31 @@ class TestFileLoading(unittest.TestCase):
             path.write_text(FCC_AL_POSCAR, encoding="utf-8")
             structure = self.mod.load_poscar_file(str(path))
             self.assertEqual(structure["nsites"], 4)
+
+
+    def test_rejects_an_oversized_file_before_reading_it(self):
+        """The size is checked from the filesystem, so a huge file is never read."""
+        with TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.json"
+            big.write_bytes(b" " * (self.mod.MAX_JSON_BYTES + 1))
+            huge_poscar = Path(tmp) / "POSCAR"
+            huge_poscar.write_bytes(b" " * (self.mod.MAX_POSCAR_BYTES + 1))
+
+            def refuse(_path):
+                raise AssertionError("the file was read before its size was checked")
+
+            with mock.patch.object(Path, "read_bytes", refuse):
+                with self.assertRaisesRegex(ValueError, "exceeds size limit"):
+                    self.mod.load_json_file(str(big), "manifest")
+                with self.assertRaisesRegex(ValueError, "exceeds size limit"):
+                    self.mod.load_poscar_file(str(huge_poscar))
+
+    def test_rejects_a_directory(self):
+        with TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "is a directory"):
+                self.mod.load_json_file(tmp, "manifest")
+            with self.assertRaisesRegex(ValueError, "is a directory"):
+                self.mod.load_poscar_file(tmp)
 
 
 if __name__ == "__main__":

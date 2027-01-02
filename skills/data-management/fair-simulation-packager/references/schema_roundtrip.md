@@ -10,7 +10,7 @@ never contacts NOMAD, Materials Project, or an OPTIMADE provider.
 - `--manifest PATH`: the bare manifest written by `fair_packager.py --out`, or the
   `{"inputs", "results": {"manifest"}}` envelope printed by `fair_packager.py --json`.
 - `--structure PATH`: a VASP 5 `POSCAR`/`CONTCAR` (species-names line required;
-  `Direct` or `Cartesian`/`Kpoints` coordinates; optional `Selective dynamics` line;
+  `Direct` or `Cartesian`/`Kartesian` coordinates; optional `Selective dynamics` line;
   positive scale factor or negative target volume). The species line must list
   chemical element symbols (`^[A-Z][a-z]?$`). Only full-occupancy ordered structures
   are represented; partial occupancies are not parsed.

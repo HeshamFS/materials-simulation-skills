@@ -240,5 +240,69 @@ class TestCliFairRoundtrip(unittest.TestCase):
             self.assertIn("composition counts must sum to nsites", error)
 
 
+    def test_json_envelope_carries_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            manifest_path = self.build_manifest(tmp_path)
+            for target in ("optimade", "nomad", "materials-project"):
+                with self.subTest(target=target):
+                    result = self.roundtrip_cmd(manifest_path, target)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    payload = json.loads(result.stdout)
+                    self.assertIn("notes", payload)
+                    self.assertIsInstance(payload["notes"], list)
+                    self.assertTrue(payload["notes"])
+                    exported_path = tmp_path / f"{target}.json"
+                    self.roundtrip_cmd(manifest_path, target, "--out", str(exported_path))
+                    read_back = self.run_cmd(
+                        [
+                            str(SCRIPTS / "fair_roundtrip.py"),
+                            "--read-back",
+                            str(exported_path),
+                            "--target",
+                            target,
+                            "--json",
+                        ]
+                    )
+                    self.assertEqual(read_back.returncode, 0, read_back.stderr)
+                    notes = json.loads(read_back.stdout)["notes"]
+                    self.assertTrue(any("read-back" in note for note in notes), notes)
+
+    def test_validation_error_exits_2_with_a_stderr_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "broken.json"
+            broken.write_text('{"data": {}}', encoding="utf-8")
+            result = self.run_cmd(
+                [
+                    str(SCRIPTS / "fair_roundtrip.py"),
+                    "--read-back",
+                    str(broken),
+                    "--target",
+                    "optimade",
+                    "--json",
+                ]
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Error:", result.stderr)
+            self.assertIn("error", json.loads(result.stdout))
+
+    def test_oversized_document_is_refused_before_it_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.json"
+            big.write_bytes(b" " * (5 * 1024 * 1024 + 1))
+            result = self.run_cmd(
+                [
+                    str(SCRIPTS / "fair_roundtrip.py"),
+                    "--read-back",
+                    str(big),
+                    "--target",
+                    "optimade",
+                    "--json",
+                ]
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("exceeds size limit", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -80,8 +80,12 @@ Build a minimal reproducibility manifest for materials simulation results so ano
 Parse fields at `results.manifest.<field>`. When `--out PATH` is given, only the bare
 `manifest` object (not the `inputs`/`results` envelope) is written to `PATH`.
 
-`scripts/fair_roundtrip.py --json` prints the same `{"inputs": {...}, "results": {...}}`
-envelope for schema round-tripping (`--target optimade|nomad|materials-project`).
+`scripts/fair_roundtrip.py --json` prints the same
+`{"inputs": {...}, "results": {...}, "notes": [...]}` envelope for schema
+round-tripping (`--target optimade|nomad|materials-project`). `notes` says what the
+results do not state in a field: whether the round-trip was lossless, and that
+read-back restored the manifest. A validation failure exits 2 with an `Error:` line
+on stderr, and the `{"error": ...}` object on stdout when `--json` was given.
 Export mode (`--manifest PATH --structure POSCAR`) returns:
 
 - `results.target`: the target schema name.

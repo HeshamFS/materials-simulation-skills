@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `scripts/fair_roundtrip.py`: a malformed row in a Materials Project
+  `structure.lattice.matrix` and a non-object `system` entry in a NOMAD document are
+  reported as validation errors (exit 2) instead of crashing with `TypeError` /
+  `AttributeError` (exit 1). The lattice parameters are computed once per document.
+- `scripts/fair_roundtrip.py`: `--manifest` and `--structure` files are checked
+  against the size limits from the filesystem before they are read, so an oversized
+  or directory path is refused without loading it into memory.
+- `scripts/fair_roundtrip.py`: a validation failure now always writes the `Error:`
+  line to stderr, including with `--json`, as `docs/PROTOCOL.md` asks.
+
+### Added
+- `scripts/fair_roundtrip.py`: `--json` output carries `notes`, and every JSON
+  document is dumped with `allow_nan=False`.
+- `references/schema_roundtrip.md`: VASP `Cartesian`/`Kartesian` coordinate mode
+  named correctly.
+
 ## 1.3.0 - 2026-12-25
 
 ### Added

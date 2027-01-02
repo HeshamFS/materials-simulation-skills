@@ -933,7 +933,11 @@ def validate_nomad_document(doc: Any) -> List[str]:
             errors.append("mss_fair must have exactly: " + ", ".join(NOMAD_PROVIDER_FIELDS))
         elif provider.get("schema") != ROUNDTRIP_SCHEMA:
             errors.append(f"mss_fair.schema must be {ROUNDTRIP_SCHEMA!r}")
-        elif isinstance(doc.get("system"), list) and len(doc["system"]) == 1:
+        elif (
+            isinstance(doc.get("system"), list)
+            and len(doc["system"]) == 1
+            and isinstance(doc["system"][0], dict)
+        ):
             for error in validate_manifest(_nomad_manifest(doc)):
                 errors.append(f"mss_fair: {error}")
     return errors
@@ -1139,24 +1143,26 @@ def validate_materials_project_document(doc: Any) -> List[str]:
                             )
                             and matrix_ok
                         )
-                        if matrix_ok:
-                            matrix = matrix_candidate
-                            try:
-                                expected_lattice = _lattice_parameters(matrix)
-                            except ValueError as exc:
-                                errors.append(f"structure.lattice.matrix is singular: {exc}")
-                            else:
-                                for key in ("a", "b", "c", "alpha", "beta", "gamma", "volume"):
-                                    actual = lattice[key]
-                                    if _is_number(actual) and not math.isclose(
-                                        float(actual),
-                                        float(expected_lattice[key]),
-                                        rel_tol=1e-6,
-                                        abs_tol=1e-6,
-                                    ):
-                                        errors.append(
-                                            f"structure.lattice.{key} disagrees with lattice.matrix"
-                                        )
+                    # Only once every row is known to be a vector: a malformed
+                    # later row used to reach the lattice maths first and crash.
+                    if matrix_ok:
+                        matrix = matrix_candidate
+                        try:
+                            expected_lattice = _lattice_parameters(matrix_candidate)
+                        except ValueError as exc:
+                            errors.append(f"structure.lattice.matrix is singular: {exc}")
+                        else:
+                            for key in ("a", "b", "c", "alpha", "beta", "gamma", "volume"):
+                                actual = lattice[key]
+                                if _is_number(actual) and not math.isclose(
+                                    float(actual),
+                                    float(expected_lattice[key]),
+                                    rel_tol=1e-6,
+                                    abs_tol=1e-6,
+                                ):
+                                    errors.append(
+                                        f"structure.lattice.{key} disagrees with lattice.matrix"
+                                    )
         sites = structure.get("sites")
         if not isinstance(sites, list):
             errors.append("structure.sites must be a list")
@@ -1340,8 +1346,21 @@ def _reject_json_constant(constant: str) -> None:
     raise ValueError(f"non-finite JSON number {constant} is not allowed")
 
 
+def _reject_oversized(path: Path, path_value: str, what: str, limit: int) -> None:
+    """Refuse a directory or an oversized file before its bytes are read."""
+    try:
+        if path.is_dir():
+            raise ValueError(f"{what} {path_value} is a directory")
+        size = path.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"cannot read {what} {path_value}: {exc.strerror or exc}") from exc
+    if size > limit:
+        raise ValueError(f"{what} exceeds size limit ({size} > {limit} bytes)")
+
+
 def load_json_file(path_value: str, what: str) -> Any:
     path = Path(path_value)
+    _reject_oversized(path, path_value, what, MAX_JSON_BYTES)
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -1374,6 +1393,7 @@ def load_manifest_file(path_value: str) -> Dict[str, Any]:
 
 def load_poscar_file(path_value: str) -> Dict[str, Any]:
     path = Path(path_value)
+    _reject_oversized(path, path_value, "structure file", MAX_POSCAR_BYTES)
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -1388,6 +1408,23 @@ def load_poscar_file(path_value: str) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- CLI
+
+
+def payload_notes(payload: Dict[str, Any]) -> List[str]:
+    """What the results do not say in a field of their own."""
+    notes: List[str] = []
+    roundtrip = payload.get("roundtrip")
+    if isinstance(roundtrip, dict):
+        if roundtrip.get("lossless"):
+            notes.append("the exported document reads back to the manifest without loss")
+        else:
+            notes.append(
+                "the exported document does not carry every manifest field: "
+                f"{len(roundtrip.get('mismatches', []))} field(s) differ"
+            )
+    if "restored_manifest" in payload:
+        notes.append("the manifest was restored from the document given to --read-back")
+    return notes
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1429,7 +1466,7 @@ def main() -> int:
                     raise ValueError("--out path is invalid")
                 try:
                     out_path.write_text(
-                        json.dumps(payload["exported"], indent=2, sort_keys=True) + "\n",
+                        json.dumps(payload["exported"], indent=2, sort_keys=True, allow_nan=False) + "\n",
                         encoding="utf-8",
                     )
                 except OSError as exc:
@@ -1451,14 +1488,20 @@ def main() -> int:
             payload = read_back_document(doc, args.target)
             inputs = {"mode": "read-back", "target": args.target, "read_back": args.read_back}
     except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         if args.json:
-            print(json.dumps({"error": str(exc)}, indent=2, sort_keys=True))
-        else:
-            print(f"Error: {exc}", file=sys.stderr)
+            print(json.dumps({"error": str(exc)}, indent=2, sort_keys=True, allow_nan=False))
         return 2
 
     if args.json:
-        print(json.dumps({"inputs": inputs, "results": payload}, indent=2, sort_keys=True))
+        print(
+            json.dumps(
+                {"inputs": inputs, "results": payload, "notes": payload_notes(payload)},
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+        )
     else:
         checks = payload["schema_checks"]
         if "roundtrip" in payload:
